@@ -48,6 +48,7 @@ pub fn focused_output() -> Option<String> {
 
 pub fn focus_window_args(id: u64) -> Vec<String> {
     vec![
+        "msg".to_string(),
         "action".to_string(),
         "focus-window".to_string(),
         "--id".to_string(),
@@ -97,6 +98,6 @@ mod tests {
     fn focus_args_are_exact() {
         let args = focus_window_args(42);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        assert_eq!(args, ["action", "focus-window", "--id", "42"]);
+        assert_eq!(args, ["msg", "action", "focus-window", "--id", "42"]);
     }
 }
