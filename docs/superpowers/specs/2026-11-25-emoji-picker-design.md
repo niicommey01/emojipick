@@ -9,11 +9,11 @@ Project: `~/kitchen/emojipick`
 A small GTK4 picker that shows Apple's emoji artwork systemwide, opened by two
 global niri hotkeys:
 
-- `Ctrl+Alt+E` — **quick search**: a single search field; results are matched
-  against emoji names, keywords and shortcodes. Enter inserts the highlighted
-  emoji into the focused application.
-- `Mod+.` — **grid**: a browsable emoji grid with categories, a search field,
-  recently used emojis, mouse and keyboard navigation.
+- `Mod+.` — **grid** (primary): a browsable emoji grid with categories, a
+  search field, recently used emojis, mouse and keyboard navigation.
+- `Ctrl+Alt+E` — **quick search** (secondary): a single search field; results
+  are matched against emoji names, keywords and shortcodes. Enter inserts the
+  highlighted emoji into the focused application.
 
 Both modes insert into whatever app is focused: Chromium/Electron (WhatsApp
 Web), Firefox/Zen, GTK and Qt apps, terminals, XWayland apps.
@@ -36,17 +36,22 @@ avoid that dependency entirely, so this project is a picker, not an IME.
 
 ## Goals
 
-- Apple Color Emoji renders (in colour) in the picker and in the applications
-  the user actually uses.
-- `Ctrl+Alt+E` opens in well under 500 ms and can be driven entirely by
-  keyboard.
+- **Priority:** selecting an emoji from the picker inserts it directly into
+  whatever text box has focus — WhatsApp Web in Chrome, Zen, Ghostty, GTK
+  and Qt apps, XWayland. This is the success criterion; everything else is
+  secondary.
+- `Mod+.` is the primary entry point: a category-browsable grid with recents.
+- `Ctrl+Alt+E` is secondary: quick name/keyword search. It is best-effort; if
+  an app can only take the grid path, that is acceptable.
+- Apple Color Emoji renders in colour in the picker and in host (non-Flatpak)
+  apps.
 - Search over names, keywords and shortcodes: `laugh`, `joy`, `face with
   tears`, `:joy:` all find 😂.
-- `Mod+.` opens a category-browsable grid with recents.
-- Insertion works in every app wtype can reach; plain single-codepoint emoji
-  insert without touching the clipboard.
 - Recent/frequently used emojis persist between invocations.
 - Install is a `make` away; nothing runs in the background.
+
+Insertion beats clipboard hygiene: when an app ignores synthetic keystrokes,
+the picker may use the clipboard and paste, and that is the accepted cost.
 
 ## Non-goals
 
@@ -58,6 +63,9 @@ avoid that dependency entirely, so this project is a picker, not an IME.
 - Emoji upload, stickers, GIFs, custom image packs.
 - Windows/macOS support.
 - Runtime network access.
+- Making Flatpak apps render Apple emoji artwork: Zen is best-effort, and
+  Telegram Desktop draws its own bundled emoji images, so no fontconfig can
+  change what it displays.
 
 ## Anti-goals
 
@@ -79,6 +87,11 @@ avoid that dependency entirely, so this project is a picker, not an IME.
   `gtk4-layer-shell-devel` are not yet.
 - No Apple emoji font installed (`fc-match emoji` → Noto Color Emoji).
   `ibus` is installed but not running; irrelevant to this design.
+- Apps in play: WhatsApp Web runs in `google-chrome` 158, whose desktop entry
+  has no Wayland/ozone flag, so it is an XWayland client by default. Zen and
+  Telegram are Flatpak apps; both see the host font under `/run/host/fonts`
+  but neither reads the host's `~/.config/fontconfig`. Ghostty's niri app-id
+  is `com.mitchellh.ghostty`. There is one output, `eDP-1`.
 - `Mod+.` is currently bound to `expel-window-from-column` in
   `~/.config/niri/dms/binds.kdl:200`. `Ctrl+Alt+E` is free.
 - Apple Color Emoji is Apple artwork with unresolved redistribution terms;
@@ -140,11 +153,20 @@ files.
    (currently `macos-26-20260722-484daf4e`, ~110 MB). Cache it under
    `~/.cache/emojipick/`.
 2. `sudo dnf install -y <cached rpm>` (the only root step).
-3. Write `~/.config/fontconfig/conf.d/60-apple-color-emoji.conf`:
-   - a strong `prefer` for `Apple Color Emoji` on the `emoji` generic and on
-     `sans-serif`/`serif`/`monospace` fallback lists;
-   - an alias so requests for `Noto Color Emoji` resolve to Apple;
-   - keep Noto installed as the fallback for anything Apple lacks.
+3. Write `~/.config/fontconfig/conf.d/60-apple-color-emoji.conf` with a
+   deliberately narrow scope:
+   - prefer `Apple Color Emoji` for the `emoji` generic (and the `und-zsye`
+     emoji fallback path), leaving the fallback order for `sans-serif`,
+     `serif` and `monospace` untouched;
+   - alias requests for `Noto Color Emoji` to Apple Color Emoji;
+   - keep Noto installed for anything Apple lacks.
+   Do not prepend Apple to the text generics: that would make ©, ®, ™,
+   arrows and keycap digits render as colour Apple glyphs systemwide.
+
+Flatpak caveat: Zen and Telegram can see the font under `/run/host/fonts`
+but do not read the host fontconfig, so the host preference alone does not
+cover them. Per-app coverage is a scope decision, not a build detail (see
+Open questions).
 4. `fc-cache -f` and verify `fc-match emoji` names Apple Color Emoji.
 
 The font stays a system package, so a future Fedora update cannot silently
@@ -229,11 +251,18 @@ are capped at 12 in quick mode; grid mode filters the whole set.
 Both modes are one GTK4 application using `gtk4-layer-shell`:
 
 - namespace `emojipick` (so niri layer rules could target it),
-- `Layer::Overlay`, no exclusive zone, keyboard interactivity on demand,
+- `Layer::Overlay`, no exclusive zone, **exclusive** keyboard grab while
+  open so keystrokes cannot go behind the picker (to be verified on niri
+  26.04 in milestone 3; on-demand would be unusable here),
 - opened on the monitor of niri's focused output (match by connector name;
   fall back to the default monitor),
+- before the surface maps, captures the focused window id with
+  `niri msg --json focused-window`; that id is the insertion target, and the
+  picker refuses to insert when it is null (overview, empty workspace, or a
+  DMS layer surface has focus),
 - fixed size, centred horizontally. Quick mode sits ~96 px from the top;
-  grid mode is centred.
+  grid mode is centred. Clicking away or losing keyboard focus closes
+  without inserting.
 
 **Quick mode** (`emojipick quick`): ~560 px wide, up to ~460 px tall.
 A borderless search entry at the top; 12 result rows, each with the emoji at
@@ -261,22 +290,33 @@ come from CSS generated from config at startup.
 Selection flow:
 
 1. Record the use in history (so a failed injection still counts as intent).
-2. `window.set_visible(false)`, then a short GLib timeout (~90 ms) to let
-   niri return focus to the previously focused window.
-3. Spawn `wtype -- <char>`. wtype uploads a temporary keymap and sends the
+2. `window.set_visible(false)`, then re-focus the captured target window
+   explicitly: `niri msg action focus-window --id <id>`. A short timeout
+   (~90 ms) is kept only as a fallback when the action fails; a fixed delay
+   alone is not trusted to move focus back.
+3. Insert according to the app's policy (below). Plain `type`: spawn
+   `wtype -- <char>`. wtype uploads a temporary keymap and sends the
    character's keysym, so this works for arbitrary Unicode and does not touch
    the clipboard.
-4. If `wtype` exits non-zero, or the emoji is flagged multi-codepoint and the
-   user has `insertion = "paste"`, fall back:
-   - read the current text clipboard with `wl-paste --no-newline` (if it is
-     text),
-   - `wl-copy <char>`,
-   - send the paste chord with `wtype`: `ctrl+v`, or `ctrl+shift+v` when
-     `niri msg --json focused-window` reports a terminal app-id
-     (`ghostty`, `kitty`, `alacritty`, `wezterm`, `foot`),
-   - after ~350 ms, restore the saved text clipboard; if the old clipboard
-     was not text, leave the emoji in place.
+4. `paste`: snapshot the current clipboard, `wl-copy <char>`, send the paste
+   chord with `wtype` (`ctrl+v`, or `ctrl+shift+v` when the target app-id
+   matches a terminal), wait ~350 ms, then restore the snapshot only if the
+   clipboard still holds the emoji (so something the user copied in that
+   window is not clobbered) and only if the snapshot was plain text. Rich
+   multi-MIME clipboard contents are not restored; the README says so.
 5. Exit 0. Cancel exits 0 without inserting.
+
+Insertion policy: `auto` (default) types in native GTK/Qt/terminal apps and
+pastes in Chromium/Electron-family apps (`google-chrome`, `chrome`,
+`chromium`, `brave`, `microsoft-edge`, Electron app-ids), because those can
+ignore synthetic virtual-keyboard events *without returning an error*. The
+policy is a config map of app-id patterns (substring match, most specific
+wins) with `"type"`/`"paste"` values; `auto`/`type`/`paste` can be forced
+globally. Matching is pattern-based, not exact: Ghostty is
+`com.mitchellh.ghostty`, for example.
+
+Terminal patterns for the paste chord: `com.mitchellh.ghostty`, `kitty`,
+`alacritty`, `wezterm`, `foot`. The map is configurable.
 
 Multi-codepoint sequences (flags, ZWJ families) are expected to work through
 wtype because the app receives the codepoints contiguously into the same
@@ -319,11 +359,15 @@ hidden before injection.
 ## Error handling and edge cases
 
 - No display / not Wayland: exit with a clear message.
+- No focused window at open time (overview, empty workspace, a DMS layer
+  surface): the picker opens with a "no text target" hint and does not
+  insert; it does not guess a window.
 - Font missing: picker still opens with Noto; footer shows a one-line hint
   once, and stderr explains `make font`.
-- `wtype` missing: offer clipboard fallback automatically; if that also
-  fails, put the emoji on the clipboard and print a message so the user can
-  paste manually.
+- `wtype` missing: switch to the paste path; if that also fails, put the
+  emoji on the clipboard and print a message so the user can paste manually.
+- Chromium/Electron silently ignoring synthetic keys: covered by the
+  paste-first app policy, not by exit code.
 - Query with no match: no crash, Enter is a no-op.
 - Multi-monitor: open on the focused output; if the connector cannot be
   matched, GTK's default monitor.
@@ -331,7 +375,10 @@ hidden before injection.
   (single-instance lock) rather than stacking overlays.
 - Escape, focus loss, or clicking away closes without inserting.
 - Very large history: capped; corrupted JSON ignored.
-- Non-text clipboard content is never destroyed by the restore step.
+- The paste path preserves plain-text clipboards and leaves rich multi-MIME
+  content replaced; it never restores over a newer clipboard. `wl-copy`'s
+  standard owner process serves the clipboard after the picker exits, and the
+  README says so.
 
 ## Testing and acceptance
 
@@ -344,17 +391,24 @@ Automated:
   modifiers, ZWJ sequences included.
 - `cargo test`, `make data-check`, `cargo clippy -- -D warnings`.
 
-Manual acceptance matrix (README):
+Manual acceptance matrix (README), in priority order:
 
-1. `fc-match emoji` reports Apple Color Emoji.
-2. `emojipick --search laugh` → 😂 first.
-3. Ghostty: `Ctrl+Alt+E`, type `laugh`, Enter → 😂 typed; clipboard unchanged.
-4. WhatsApp Web (Chromium): same, emoji lands in the message box.
-5. Zen/Firefox and a GTK app: same.
-6. `Mod+.`: colour grid, categories switch, arrows + Enter insert.
-7. 👨‍👩‍👧‍👦 and 🇳🇬 insert as single graphemes (type or paste path).
+1. WhatsApp Web in `google-chrome` (XWayland): `Mod+.`, pick an emoji, Enter
+   → it lands in the message box.
+2. Ghostty (`com.mitchellh.ghostty`), Zen, a GTK app and a Qt app: grid
+   selection inserts into the focused text box.
+3. Chrome/Electron take the paste path; plain-text clipboard is restored
+   where possible, and focus is back in the app afterwards.
+4. 👨‍👩‍👧‍👦 and 🇳🇬 insert as single graphemes (type or paste path).
+5. `Mod+.`: colour grid, categories switch, arrows + Enter insert, Esc closes.
+6. `Ctrl+Alt+E` (secondary): type `laugh`, 😂 is first, Enter inserts.
+7. `emojipick --search laugh` → 😂 first.
 8. Recents appear on the next open and survive a reboot.
 9. Esc/click-away inserts nothing and normal typing is unaffected.
+10. Opening from overview or an empty workspace shows the no-target hint and
+    inserts nothing.
+11. `fc-match emoji` reports Apple Color Emoji; host apps show Apple
+    artwork. Zen is best-effort.
 
 ## Milestones
 
@@ -362,22 +416,26 @@ Manual acceptance matrix (README):
    😂 and a ZWJ family. If GTK cannot render Apple colour glyphs, stop and
    report before building the UI.
 2. **Data + search**: generator, committed JSON, headless `--search`, tests.
-3. **Quick mode + insertion**: layer-shell window, search UI, wtype/paste,
-   niri bind, WhatsApp Web test.
-4. **Grid mode**: categories, recents, keyboard navigation, theming.
+3. **Grid + insertion + bind (primary path)**: layer-shell window, grid UI,
+   wtype/paste policy, `Mod+.` bind, Chrome/WhatsApp Web test. This milestone
+   is the go/no-go for insertion reliability; if nothing inserts into Chrome,
+   stop and revisit the architecture before building more.
+4. **Quick mode (secondary)**: `Ctrl+Alt+E` search UI, shared ranking path.
 5. **Install/polish**: Makefile, README with acceptance matrix, config,
-   bind instructions, edge-case handling.
+   bind instructions, edge-case handling, best-effort Zen font config.
 
 ## Risks
 
 | Risk | Mitigation |
 |------|------------|
 | Apple font renders wrong in some apps | GTK picker; font stack fallback to Noto; document Qt caveat. |
-| `wtype` blocked/ignored by an app | Clipboard+paste fallback; app-id paste chord. |
-| Layer surface keeps focus after hiding | 90 ms focus window, verify with `niri msg focused-window`, increase timeout if needed. |
-| Fontconfig change affects system text | Scope preference to emoji family/generic fallbacks only; undo instructions. |
+| Flatpak apps do not read host fontconfig | Best-effort: optional Zen per-app fontconfig; Telegram is out of scope. |
+| `wtype` silently ignored by Chrome/Electron | Paste-first policy by app-id; milestone 3 is a go/no-go for Approach A. |
+| Layer surface needs an exclusive keyboard grab | Verify in milestone 3; if niri cannot, fall back to a normal floating window. |
+| Focus does not return after hiding | Explicit `niri msg action focus-window`; timeout only as fallback. |
+| Fontconfig change affects system text | Scope preference to the emoji generic/Noto alias only; undo instructions. |
 | Mod+. conflict | Rebind expel to Mod+Shift+Period (documented, user's choice). |
-| Clipboard restore races | Restore after 350 ms, only if previous content was text. |
+| Clipboard restore races | Restore only if the clipboard still holds the emoji; plain text only. |
 | Startup latency | Embed data; measure; if GTK cold start is too slow, add an opt-in resident mode later (not v1). |
 
 ## Decisions made in conversation
@@ -387,6 +445,12 @@ Manual acceptance matrix (README):
 - Apple font from `samuelngs/apple-emoji-ttf` RPM.
 - Names/descriptions/keywords drive search (WhatsApp-style), not only
   `:shortcodes`.
+- Insertion into every focused text box outranks clipboard purity; `Mod+.`
+  is primary and `Ctrl+Alt+E` is secondary.
+- Paste is accepted as the permanent path where synthetic typing is ignored
+  (Chrome/Electron), so a type-first failure there does not force Approach C.
+- Flatpak font coverage is best-effort: Zen may get a per-app fontconfig;
+  Telegram Desktop is out of reach by design.
 
 ## Calls made by the builder (check these while reading)
 
@@ -397,3 +461,19 @@ Manual acceptance matrix (README):
 - Quick overlay at the top-centre, not at the text caret (Wayland gives no
   caret geometry to unrelated apps).
 - Tone variants excluded from the v1 index.
+- Exclusive keyboard grab, plus capturing the target window id at open and
+  re-focusing it with `niri msg action focus-window` before inserting.
+- Fontconfig preference scoped to the emoji generic and a Noto alias only;
+  text generics untouched.
+- Insertion policy is app-id driven; Chromium/Electron default to paste
+  because synthetic keys can fail silently there.
+- Clipboard restore is plain-text only and only if the clipboard still holds
+  the emoji.
+- With no focused text target, the picker refuses to insert rather than
+  guessing.
+
+## Open questions
+
+None. The review's two open items were settled in conversation: insertion
+reliability wins over clipboard purity, and Flatpak font artwork is
+best-effort.
