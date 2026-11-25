@@ -5,8 +5,8 @@ use crate::insert::{insert, RealSystem};
 use crate::niri::WindowInfo;
 use crate::paths;
 use gtk4::prelude::*;
-use std::cell::RefCell;
-use std::path::Path;
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
@@ -38,6 +38,7 @@ pub fn run(mode: Mode) -> std::process::ExitCode {
 
     app.connect_activate(move |app| {
         install_css(&cfg);
+        install_icons();
         let monitor = find_monitor(output.as_deref());
         let window = match mode {
             Mode::Grid => grid::build(
@@ -68,13 +69,25 @@ pub fn run(mode: Mode) -> std::process::ExitCode {
 
 fn install_css(cfg: &Config) {
     let provider = gtk4::CssProvider::new();
-    provider.load_from_data(&theme::css(&cfg.theme));
+    provider.load_from_string(&theme::css(&cfg.theme));
     if let Some(display) = gtk4::gdk::Display::default() {
         gtk4::style_context_add_provider_for_display(
             &display,
             &provider,
             gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
+    }
+}
+
+fn install_icons() {
+    let Some(display) = gtk4::gdk::Display::default() else {
+        return;
+    };
+    let theme = gtk4::IconTheme::for_display(&display);
+    theme.add_search_path(paths::icons_dir());
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/icons");
+    if dev.is_dir() {
+        theme.add_search_path(dev);
     }
 }
 
@@ -96,6 +109,7 @@ fn find_monitor(name: Option<&str>) -> Option<gtk4::gdk::Monitor> {
     None
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn accept(
     app: &gtk4::Application,
     window: &gtk4::Window,
@@ -104,11 +118,13 @@ pub(crate) fn accept(
     history_path: &Path,
     cfg: &Config,
     ch: &str,
+    accepted: &Rc<Cell<bool>>,
 ) {
     let Some(target) = target.clone() else {
         return;
     };
 
+    accepted.set(true);
     {
         let mut history = history.borrow_mut();
         history.record(ch, SystemTime::now());
@@ -122,8 +138,35 @@ pub(crate) fn accept(
     gtk4::glib::timeout_add_local_once(Duration::from_millis(90), move || {
         if let Err(err) = insert(&ch, &target, &cfg, &RealSystem) {
             eprintln!("emojipick: {err}");
+            let _ = std::process::Command::new("notify-send")
+                .args([
+                    "--app-name=emojipick",
+                    "Couldn't insert emoji",
+                    "The target window may have changed. Try again.",
+                ])
+                .status();
         }
         app.quit();
+    });
+}
+
+pub(crate) fn close_on_focus_loss(
+    app: &gtk4::Application,
+    window: &gtk4::Window,
+    _target_id: Option<u64>,
+    accepted: Rc<Cell<bool>>,
+) {
+    let app = app.clone();
+    let was_active = Rc::new(Cell::new(false));
+    window.connect_notify_local(Some("is-active"), move |window, _| {
+        if window.is_active() {
+            was_active.set(true);
+            return;
+        }
+        if was_active.get() && !accepted.get() {
+            window.close();
+            app.quit();
+        }
     });
 }
 
@@ -132,14 +175,4 @@ pub(crate) fn emoji_label(ch: &str) -> gtk4::Label {
     label.add_css_class("emoji-glyph");
     label.set_xalign(0.0);
     label
-}
-
-pub(crate) fn target_footer(target: &Option<WindowInfo>, count: usize) -> String {
-    if target.is_none() {
-        "No text target — click into a text box first".to_string()
-    } else if count == 0 {
-        "No matches".to_string()
-    } else {
-        format!("{count} emojis · esc close")
-    }
 }

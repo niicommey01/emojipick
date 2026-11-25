@@ -1,7 +1,7 @@
 PREFIX ?= $(HOME)/.local
 BIN := target/release/emojipick
 
-.PHONY: build test lint data font install print-binds uninstall
+.PHONY: build test lint data font font-flatpaks install print-binds uninstall
 
 build:
 	cargo build --release
@@ -9,6 +9,7 @@ build:
 test:
 	cargo test
 	python3 -m unittest discover -s tools -p 'test_*.py'
+	@if command -v niri >/dev/null 2>&1; then niri validate -c niri/emojipick.kdl; fi
 
 lint:
 	cargo fmt --check
@@ -20,11 +21,17 @@ data:
 font:
 	./scripts/install-font.sh
 
+font-flatpaks:
+	./scripts/font-flatpaks.sh
+
 install: build
 	install -Dm755 $(BIN) $(PREFIX)/bin/emojipick
+	install -d $(PREFIX)/share/emojipick/icons
+	install -m644 assets/icons/*.svg $(PREFIX)/share/emojipick/icons/
 
 print-binds:
 	cat niri/emojipick.kdl
 
 uninstall:
 	rm -f $(PREFIX)/bin/emojipick
+	rm -rf $(PREFIX)/share/emojipick

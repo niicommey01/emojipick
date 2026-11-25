@@ -9,6 +9,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::SystemTime;
 
+const COLUMNS: usize = 9;
+const MAX_GRID_RESULTS: usize = 300;
+
 pub fn build(
     app: &gtk4::Application,
     dataset: Rc<Dataset>,
@@ -18,58 +21,42 @@ pub fn build(
     target: Option<WindowInfo>,
     monitor: Option<&gtk4::gdk::Monitor>,
 ) -> gtk4::Window {
-    let window = super::window::overlay(app, 760, 560, monitor);
+    let window = super::window::overlay(app, 720, 600, monitor);
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
-    root.set_margin_top(10);
-    root.set_margin_bottom(10);
+    root.add_css_class("panel");
     window.set_child(Some(&root));
 
     let entry = gtk4::SearchEntry::new();
     entry.set_placeholder_text(Some("Search emojis"));
-    entry.set_margin_start(8);
-    entry.set_margin_end(8);
     root.append(&entry);
-
-    let chip_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-    chip_bar.set_margin_start(8);
-    chip_bar.set_margin_end(8);
-    let chips_scroll = gtk4::ScrolledWindow::new();
-    chips_scroll.set_policy(gtk4::PolicyType::Automatic, gtk4::PolicyType::Never);
-    chips_scroll.set_child(Some(&chip_bar));
-    chips_scroll.set_min_content_height(38);
-    root.append(&chips_scroll);
 
     let scroller = gtk4::ScrolledWindow::new();
     scroller.set_vexpand(true);
     scroller.set_hexpand(true);
     scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
-    let flow = gtk4::FlowBox::new();
-    flow.set_min_children_per_line(8);
-    flow.set_max_children_per_line(8);
-    flow.set_homogeneous(true);
-    flow.set_hexpand(true);
-    flow.set_valign(gtk4::Align::Start);
-    flow.set_selection_mode(gtk4::SelectionMode::None);
-    flow.set_activate_on_single_click(true);
-    flow.set_row_spacing(2);
-    flow.set_column_spacing(2);
-    flow.set_margin_start(8);
-    flow.set_margin_end(8);
-    scroller.set_child(Some(&flow));
+    scroller.set_child(Some(&new_flow()));
     root.append(&scroller);
+
+    let category_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
+    category_bar.add_css_class("category-bar");
+    category_bar.set_halign(gtk4::Align::Center);
+    category_bar.set_margin_top(4);
+    root.append(&category_bar);
 
     let footer = gtk4::Label::new(None);
     footer.add_css_class("footer");
-    footer.set_xalign(0.0);
+    footer.set_xalign(0.5);
     root.append(&footer);
 
-    let category = Rc::new(RefCell::new("recent".to_string()));
+    let initial = model::initial_category(&history.borrow(), SystemTime::now());
+    let category = Rc::new(RefCell::new(initial));
     let selected = Rc::new(Cell::new(0usize));
     let chars: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let buttons: Rc<RefCell<Vec<gtk4::Button>>> = Rc::new(RefCell::new(Vec::new()));
+    let accepted = Rc::new(Cell::new(false));
 
     let rebuild: Rc<dyn Fn()> = {
-        let flow = flow.clone();
+        let scroller = scroller.clone();
         let entry = entry.clone();
         let footer = footer.clone();
         let category = category.clone();
@@ -83,22 +70,24 @@ pub fn build(
         let target = target.clone();
         let app = app.clone();
         let window = window.clone();
+        let accepted = accepted.clone();
         Rc::new(move || {
-            while let Some(child) = flow.first_child() {
-                flow.remove(&child);
-            }
+            let flow = new_flow();
+            scroller.set_child(Some(&flow));
             buttons.borrow_mut().clear();
             chars.borrow_mut().clear();
             selected.set(0);
 
             let query = entry.text().to_string();
-            let items = model::filtered(
+            let mut items = model::filtered(
                 &dataset,
                 &category.borrow(),
                 &query,
                 &history.borrow(),
                 SystemTime::now(),
             );
+            let total = items.len();
+            items.truncate(MAX_GRID_RESULTS);
 
             for (index, emoji) in items.iter().enumerate() {
                 let button = gtk4::Button::with_label(&emoji.char);
@@ -114,44 +103,70 @@ pub fn build(
                 let history_path = history_path.clone();
                 let cfg = cfg.clone();
                 let ch = emoji.char.clone();
+                let accepted = accepted.clone();
                 button.connect_clicked(move |_| {
-                    super::accept(&app, &window, &target, &history, &history_path, &cfg, &ch);
+                    super::accept(
+                        &app,
+                        &window,
+                        &target,
+                        &history,
+                        &history_path,
+                        &cfg,
+                        &ch,
+                        &accepted,
+                    );
                 });
                 flow.insert(&button, -1);
                 buttons.borrow_mut().push(button);
                 chars.borrow_mut().push(emoji.char.clone());
             }
 
-            footer.set_text(&super::target_footer(&target, items.len()));
+            let suffix = if total > MAX_GRID_RESULTS {
+                format!(" · showing {MAX_GRID_RESULTS} of {total}")
+            } else {
+                String::new()
+            };
+            footer.set_text(&if target.is_none() {
+                "No text target — Esc, click a text box, reopen".to_string()
+            } else if total == 0 {
+                "No matches".to_string()
+            } else {
+                format!("{total} emojis{suffix} · ↑↓←→ select · ↵ insert · esc close")
+            });
         })
     };
 
-    let chip_buttons: Rc<RefCell<Vec<(String, gtk4::Button)>>> = Rc::new(RefCell::new(Vec::new()));
+    let category_buttons: Rc<RefCell<Vec<(String, gtk4::Button)>>> =
+        Rc::new(RefCell::new(Vec::new()));
     for (slug, label) in model::categories() {
-        let button = gtk4::Button::with_label(&label);
-        button.add_css_class("chip");
-        if slug == "recent" {
-            button.add_css_class("chip-active");
+        let image = gtk4::Image::from_icon_name(&model::icon_for(&slug));
+        image.set_pixel_size(22);
+        let button = gtk4::Button::new();
+        button.set_child(Some(&image));
+        button.add_css_class("category-button");
+        button.set_tooltip_text(Some(&label));
+        if slug == *category.borrow() {
+            button.add_css_class("active");
         }
         let rebuild = rebuild.clone();
         let category = category.clone();
-        let chip_buttons_for_click = chip_buttons.clone();
+        let category_buttons_for_click = category_buttons.clone();
         let entry = entry.clone();
         let slug_for_click = slug.clone();
         button.connect_clicked(move |_| {
             *category.borrow_mut() = slug_for_click.clone();
-            for (chip_slug, chip) in chip_buttons_for_click.borrow().iter() {
+            for (chip_slug, chip) in category_buttons_for_click.borrow().iter() {
                 if chip_slug == &slug_for_click {
-                    chip.add_css_class("chip-active");
+                    chip.add_css_class("active");
                 } else {
-                    chip.remove_css_class("chip-active");
+                    chip.remove_css_class("active");
                 }
             }
             entry.grab_focus();
             rebuild();
         });
-        chip_bar.append(&button);
-        chip_buttons.borrow_mut().push((slug, button));
+        category_bar.append(&button);
+        category_buttons.borrow_mut().push((slug, button));
     }
 
     {
@@ -177,10 +192,20 @@ pub fn build(
         let cfg = cfg.clone();
         let selected = selected.clone();
         let chars = chars.clone();
+        let accepted = accepted.clone();
         entry.connect_activate(move |_| {
             let index = selected.get();
             if let Some(ch) = chars.borrow().get(index).cloned() {
-                super::accept(&app, &window, &target, &history, &history_path, &cfg, &ch);
+                super::accept(
+                    &app,
+                    &window,
+                    &target,
+                    &history,
+                    &history_path,
+                    &cfg,
+                    &ch,
+                    &accepted,
+                );
             }
         });
     }
@@ -206,6 +231,7 @@ pub fn build(
                     }
                     gtk4::glib::Propagation::Stop
                 }
+                Key::Left | Key::Right if entry.has_focus() => gtk4::glib::Propagation::Proceed,
                 Key::Left | Key::Right | Key::Up | Key::Down => {
                     let len = chars.borrow().len();
                     if len == 0 {
@@ -215,8 +241,8 @@ pub fn build(
                     let next = match keyval {
                         Key::Left => current.saturating_sub(1),
                         Key::Right => (current + 1).min(len - 1),
-                        Key::Up => current.saturating_sub(8),
-                        Key::Down => (current + 8).min(len - 1),
+                        Key::Up => current.saturating_sub(COLUMNS),
+                        Key::Down => (current + COLUMNS).min(len - 1),
                         _ => current,
                     };
                     selected.set(next);
@@ -227,7 +253,13 @@ pub fn build(
                             button.remove_css_class("selected");
                         }
                     }
-                    entry.grab_focus();
+                    if let Some(button) = buttons.borrow().get(next) {
+                        button.grab_focus();
+                    }
+                    let entry = entry.clone();
+                    gtk4::glib::idle_add_local_once(move || {
+                        entry.grab_focus();
+                    });
                     gtk4::glib::Propagation::Stop
                 }
                 _ => gtk4::glib::Propagation::Proceed,
@@ -235,6 +267,8 @@ pub fn build(
         });
     }
     window.add_controller(key);
+
+    super::close_on_focus_loss(app, &window, target.as_ref().map(|info| info.id), accepted);
 
     {
         let entry = entry.clone();
@@ -245,4 +279,16 @@ pub fn build(
 
     rebuild();
     window
+}
+
+fn new_flow() -> gtk4::FlowBox {
+    let flow = gtk4::FlowBox::new();
+    flow.set_min_children_per_line(COLUMNS as u32);
+    flow.set_max_children_per_line(COLUMNS as u32);
+    flow.set_homogeneous(true);
+    flow.set_hexpand(true);
+    flow.set_valign(gtk4::Align::Start);
+    flow.set_row_spacing(2);
+    flow.set_column_spacing(2);
+    flow
 }

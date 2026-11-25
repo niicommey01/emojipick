@@ -11,3 +11,4 @@ sudo dnf install -y "$rpm"
 install -Dm644 "$(dirname "$0")/apple-emoji.conf" "$HOME/.config/fontconfig/conf.d/60-apple-color-emoji.conf"
 fc-cache -f
 fc-match emoji
+"$(dirname "$0")/font-flatpaks.sh"

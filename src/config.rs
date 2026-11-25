@@ -1,7 +1,20 @@
 use serde::Deserialize;
 use std::path::Path;
 
-const PASTE_APPS: &[&str] = &["chrome", "chromium", "brave", "microsoft-edge", "electron"];
+const PASTE_APPS: &[&str] = &[
+    "chrome",
+    "chromium",
+    "brave",
+    "microsoft-edge",
+    "electron",
+    "slack",
+    "discord",
+    "obsidian",
+    "spotify",
+    "notion",
+    "figma",
+    "visualstudio.code",
+];
 const TERMINALS: &[&str] = &["ghostty", "kitty", "alacritty", "wezterm", "foot"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -43,7 +56,7 @@ impl Default for Theme {
         Self {
             background: "#1e1e24".to_string(),
             foreground: "#e8e8ea".to_string(),
-            accent: "#8ab4f8".to_string(),
+            accent: "#0a84ff".to_string(),
             radius: 14,
         }
     }
@@ -161,6 +174,11 @@ mod tests {
             c.resolve_mode(Some("com.mitchellh.ghostty")),
             Resolved::Type
         );
+        assert_eq!(
+            c.resolve_mode(Some("md.obsidian.Obsidian")),
+            Resolved::Paste
+        );
+        assert_eq!(c.resolve_mode(Some("com.slack.Slack")), Resolved::Paste);
         assert_eq!(
             c.paste_chord(Some("com.mitchellh.ghostty")),
             PasteChord::CtrlShiftV

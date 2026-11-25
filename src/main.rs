@@ -11,7 +11,7 @@ fn main() -> std::process::ExitCode {
 
     match command {
         cli::Command::Version => {
-            println!("emojipick 0.1.0");
+            println!("emojipick {}", env!("CARGO_PKG_VERSION"));
             std::process::ExitCode::SUCCESS
         }
         cli::Command::Help => {

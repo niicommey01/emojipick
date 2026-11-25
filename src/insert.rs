@@ -5,6 +5,7 @@ use std::process::Command;
 use std::time::Duration;
 
 pub trait System {
+    fn focused_window(&self) -> Option<WindowInfo>;
     fn focus_window(&self, id: u64) -> Result<()>;
     fn type_text(&self, text: &str) -> Result<()>;
     fn send_chord(&self, chord: PasteChord) -> Result<()>;
@@ -16,12 +17,17 @@ pub trait System {
 pub struct RealSystem;
 
 impl System for RealSystem {
+    fn focused_window(&self) -> Option<WindowInfo> {
+        crate::niri::focused_window()
+    }
+
     fn focus_window(&self, id: u64) -> Result<()> {
         crate::niri::focus_window(id)
     }
 
     fn type_text(&self, text: &str) -> Result<()> {
         let status = Command::new("wtype")
+            .arg("--")
             .arg(text)
             .status()
             .context("run wtype")?;
@@ -47,10 +53,21 @@ impl System for RealSystem {
         if !types.status.success() {
             return None;
         }
-        if !is_text_mime(&String::from_utf8_lossy(&types.stdout)) {
-            return None;
-        }
-        let output = Command::new("wl-paste").arg("--no-newline").output().ok()?;
+        let types = String::from_utf8_lossy(&types.stdout);
+        let mime = [
+            "text/plain;charset=utf-8",
+            "text/plain",
+            "UTF8_STRING",
+            "STRING",
+        ]
+        .iter()
+        .find(|candidate| types.lines().any(|line| line.trim() == **candidate))?;
+        let output = Command::new("wl-paste")
+            .arg("--no-newline")
+            .arg("--type")
+            .arg(mime)
+            .output()
+            .ok()?;
         if !output.status.success() {
             return None;
         }
@@ -74,10 +91,12 @@ impl System for RealSystem {
 }
 
 pub fn is_text_mime(list_types: &str) -> bool {
-    list_types
-        .lines()
-        .map(str::trim)
-        .any(|mime| mime.starts_with("text/") || matches!(mime, "UTF8_STRING" | "STRING" | "TEXT"))
+    list_types.lines().map(str::trim).any(|mime| {
+        matches!(
+            mime,
+            "text/plain" | "text/plain;charset=utf-8" | "UTF8_STRING" | "STRING"
+        )
+    })
 }
 
 pub fn chord_args(chord: PasteChord) -> &'static [&'static str] {
@@ -91,6 +110,11 @@ pub fn chord_args(chord: PasteChord) -> &'static [&'static str] {
 
 pub fn insert(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System) -> Result<()> {
     sys.focus_window(target.id)?;
+    sys.sleep(Duration::from_millis(30));
+    match sys.focused_window() {
+        Some(window) if window.id == target.id => {}
+        _ => bail!("target window is not focused"),
+    }
     match cfg.resolve_mode(target.app_id.as_deref()) {
         Resolved::Type => {
             if sys.type_text(text).is_ok() {
@@ -131,6 +155,8 @@ mod tests {
         steal: RefCell<Option<String>>,
         fail_type: bool,
         fail_focus: bool,
+        fail_chord: bool,
+        focus_id: Option<u64>,
     }
 
     impl Fake {
@@ -142,6 +168,8 @@ mod tests {
                 steal: RefCell::new(None),
                 fail_type: false,
                 fail_focus: false,
+                fail_chord: false,
+                focus_id: None,
             }
         }
 
@@ -151,6 +179,14 @@ mod tests {
     }
 
     impl System for Fake {
+        fn focused_window(&self) -> Option<WindowInfo> {
+            Some(WindowInfo {
+                id: self.focus_id.unwrap_or(7),
+                app_id: Some("target".to_string()),
+                title: "target".to_string(),
+            })
+        }
+
         fn focus_window(&self, id: u64) -> anyhow::Result<()> {
             self.calls.borrow_mut().push(format!("focus:{id}"));
             if self.fail_focus {
@@ -173,6 +209,9 @@ mod tests {
                 PasteChord::CtrlShiftV => "chord:ctrlshiftv",
             };
             self.calls.borrow_mut().push(name.to_string());
+            if self.fail_chord {
+                anyhow::bail!("chord failed");
+            }
             Ok(())
         }
 
@@ -258,6 +297,26 @@ mod tests {
     }
 
     #[test]
+    fn stale_focus_after_refocus_aborts_without_typing() {
+        let mut f = Fake::new(Some("old"));
+        f.focus_id = Some(99);
+        assert!(insert("😂", &win("google-chrome"), &Config::default(), &f).is_err());
+        assert!(!f
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c.starts_with("type:") || c.starts_with("chord:")));
+    }
+
+    #[test]
+    fn paste_failure_keeps_emoji_on_clipboard() {
+        let mut f = Fake::new(Some("old"));
+        f.fail_chord = true;
+        assert!(insert("😂", &win("google-chrome"), &Config::default(), &f).is_err());
+        assert_eq!(f.clip.borrow().as_deref(), Some("😂"));
+    }
+
+    #[test]
     fn type_failure_falls_back_to_paste() {
         let mut f = Fake::new(Some("old"));
         f.fail_type = true;
@@ -268,6 +327,9 @@ mod tests {
     #[test]
     fn mime_detection() {
         assert!(is_text_mime("text/plain;charset=utf-8\ntext/html"));
+        assert!(is_text_mime("text/plain"));
         assert!(!is_text_mime("image/png\napplication/octet-stream"));
+        assert!(!is_text_mime("text/html"));
+        assert!(!is_text_mime("text/uri-list\nx-special/gnome-copied-files"));
     }
 }

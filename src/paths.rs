@@ -22,6 +22,12 @@ pub fn state_path() -> PathBuf {
     state_path_in(env_path("XDG_STATE_HOME").as_deref(), &home())
 }
 
+pub fn icons_dir() -> PathBuf {
+    env_path("XDG_DATA_HOME")
+        .unwrap_or_else(|| home().join(".local/share"))
+        .join("emojipick/icons")
+}
+
 pub fn lock_path() -> PathBuf {
     env_path("XDG_RUNTIME_DIR")
         .unwrap_or_else(std::env::temp_dir)

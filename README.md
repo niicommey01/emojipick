@@ -1,13 +1,15 @@
 # emojipick
 
-A systemwide emoji picker for niri, using Apple Color Emoji.
+A macOS-Spotlight-style emoji picker for niri, using Apple Color Emoji
+everywhere.
 
-- `Mod+.` — grid (primary): categories, search, recents, keyboard and mouse.
+- `Mod+.` — grid (primary): category icons, search, recents, keyboard and mouse.
 - `Ctrl+Alt+E` — quick search (secondary): type names/keywords, Enter inserts.
 
-Selections are typed into whatever app has focus with `wtype`; Chromium and
-Electron apps use a clipboard-paste path because they can ignore synthetic
-key events. No daemon runs in the background.
+The panel is translucent with niri's Gaussian backdrop blur. Selections are
+typed into the focused app with `wtype`; Chromium/Electron apps use
+clipboard-paste because they can ignore synthetic key events. No daemon runs
+in the background.
 
 ## Requirements
 
@@ -17,50 +19,85 @@ key events. No daemon runs in the background.
 
 ```bash
 sudo dnf install -y gtk4-devel gtk4-layer-shell-devel wtype wl-clipboard
-make install          # -> ~/.local/bin/emojipick
+make install          # binary + icon set in ~/.local
+make font             # Apple Color Emoji, host and Flatpak
 ```
 
-## Apple emoji font
+## Apple emoji as the default emoji font
 
-```bash
-make font
-fc-match emoji        # must print "Apple Color Emoji"
-```
-
-The script downloads the Fedora RPM from
+`make font` downloads the Fedora RPM from
 [samuelngs/apple-emoji-ttf](https://github.com/samuelngs/apple-emoji-ttf),
 installs it, and writes
 `~/.config/fontconfig/conf.d/60-apple-color-emoji.conf`. The preference is
-scoped to the emoji family and a `Noto Color Emoji` alias; text fallback
-order is untouched, so ©/®/™ and arrows do not change.
+scoped to the emoji family, the `Noto Color Emoji` alias and the `und-zsye`
+emoji fallback, so ordinary text and symbols are not recoloured.
+
+It also runs `make font-flatpaks`, which writes the same preference into each
+installed Flatpak app's own fontconfig, because sandboxes do not read
+`~/.config/fontconfig`. The font itself is already visible to them at
+`/run/host/fonts/truetype/apple-color-emoji`.
+
+Verify:
+
+```bash
+fc-match emoji                     # Apple Color Emoji
+flatpak run --command=sh app.zen_browser.zen -c 'fc-match emoji'
+```
 
 Undo:
 
 ```bash
 sudo dnf remove fonts-apple-color-emoji
 rm ~/.config/fontconfig/conf.d/60-apple-color-emoji.conf
+rm -f ~/.var/app/*/config/fontconfig/conf.d/60-apple-emoji.conf
 fc-cache -f
 ```
 
-Flatpaks do not read the host fontconfig. Zen can be fixed per-app; Telegram
-Desktop draws its own emoji images and cannot use the font at all.
+Telegram Desktop draws its own emoji images and cannot use the font. Some Qt
+apps render colour fonts poorly; the picker itself is GTK and falls back to
+Noto rather than tofu.
 
-## niri bindings
+## niri bindings, blur and shadow
 
-1. Add to `~/.config/niri/config.kdl`:
+1. Copy `niri/emojipick.kdl` to `~/.config/niri/emojipick.kdl`.
+2. Add this line to `~/.config/niri/config.kdl` **after** the
+   `dms/*.kdl` includes, so the later `binds` block wins on `Mod+Period`:
 
    ```kdl
    include optional=true "emojipick.kdl"
    ```
 
-2. Copy `niri/emojipick.kdl` to `~/.config/niri/emojipick.kdl` (or paste its
-   two binds into your config).
-3. `Mod+.` is already `expel-window-from-column` in
-   `~/.config/niri/dms/binds.kdl`. Change that line to
-   `Mod+Shift+Period`, and let the picker own `Mod+.`. DMS may rewrite its
-   file, so keep the change in your own config if you can.
+3. Validate and reload:
 
-`make print-binds` prints the snippet.
+   ```bash
+   niri validate -c ~/.config/niri/config.kdl
+   ```
+
+The file wraps the binds in a `binds { }` block (required by niri 26.04) and
+adds the layer rule that gives the picker Gaussian blur and a soft shadow:
+
+```kdl
+layer-rule {
+    match namespace="^emojipick$"
+    geometry-corner-radius 18
+    background-effect {
+        blur true
+        xray false
+    }
+    shadow { on; softness 40; spread 8; offset x=0 y=10; color "#00000066" }
+}
+```
+
+The existing `Mod+Period { expel-window-from-column; }` in
+`~/.config/niri/dms/binds.kdl` is overridden by this later block. To keep
+expel, add `Mod+Shift+Period { expel-window-from-column; }` inside the
+`binds` block in `emojipick.kdl`. DMS may rewrite its own file, so keeping the
+override in your config is safer.
+
+Without the layer rule the panel still works, but it is only translucent —
+the wallpaper behind it is sharp.
+
+`make print-binds` prints the file.
 
 ## Configuration
 
@@ -74,7 +111,7 @@ history_limit = 256
 [theme]
 background = "#1e1e24"
 foreground = "#e8e8ea"
-accent = "#8ab4f8"
+accent = "#0a84ff"
 radius = 14
 
 [[app_rules]]        # first match wins; substring, case-insensitive
@@ -83,40 +120,55 @@ insert = "paste"
 paste_chord = "ctrl_v"   # ctrl_v | ctrl_shift_v
 ```
 
-Defaults already paste in Chrome/Chromium/Brave/Edge/Electron and type
-everywhere else. Terminals use `ctrl_shift_v` on the paste path.
+Defaults already paste in Chrome, Chromium, Brave, Edge, Electron and common
+Electron apps (Slack, Discord, Obsidian, Spotify, Notion, Figma, VS Code) and
+type everywhere else. Terminals use `ctrl_shift_v` on the paste path. Apps
+with their own app-id that is not in that list can be added with `app_rules`.
 
-History lives in `~/.local/state/emojipick/history.json`.
+History lives in `~/.local/state/emojipick/history.json`. Surface, icons and
+state paths use the XDG variables.
 
 ## Behaviour and limits
 
-- Single-codepoint emoji are typed directly; the clipboard is untouched on
-  that path.
-- On the paste path, plain-text clipboards are restored only if they still
-  hold the emoji; rich multi-MIME clipboards are replaced.
-- With no focused text target (overview, DMS surface), the picker shows a
-  hint and inserts nothing.
+- Type path: single emoji are typed directly; the clipboard is untouched.
+- Paste path: only a plain-text clipboard is snapshotted and restored, and
+  only if it still holds the emoji; rich or file clipboard contents are
+  replaced. `wl-copy` keeps a small process serving the clipboard after the
+  picker exits, as usual for wl-clipboard.
+- With no focused text target the panel says so and inserts nothing.
+- Esc closes. niri 26.04 keeps an exclusive layer surface focused when another
+  window is clicked, so click-away does not dismiss the picker; press Esc
+  before switching windows. The insertion target is captured when the panel
+  opens.
+- If the target window disappears, insertion aborts rather than typing into
+  the wrong surface; a desktop notification reports the failure.
 - Skin-tone variants are not in the index yet.
-- `laugh` shows the laughing set (😆/😂/🤣); there is no popularity ranking,
-  so 😂 is not guaranteed first.
-- Known issue: some Qt apps render Apple emoji poorly or not at all. The
-  picker itself is GTK and falls back to Noto rather than tofu.
+- `laugh` shows the laughing set; there is no popularity ranking, so 😂 is not
+  guaranteed first.
 
 ## Acceptance checks
 
-1. WhatsApp Web in `google-chrome`: `Mod+.` → pick → Enter → emoji lands in
-   the message box.
-2. Ghostty, Zen, a GTK app and a Qt app: same.
-3. `Ctrl+Alt+E`: type `laugh`, Enter inserts a laughing emoji.
-4. `👨‍👩‍👧‍👦` and `🇳🇬` insert as single graphemes.
-5. Recents persist after a restart.
-6. Esc and the no-target case insert nothing.
-7. `fc-match emoji` reports Apple; host apps show Apple artwork.
+Run these on the live session, in order:
+
+1. `fc-match emoji` and the Flatpak check above both report Apple Color Emoji.
+2. `Mod+.` opens a blurred, translucent panel with category icons and
+   recents; Esc closes it and `niri validate` passes.
+3. WhatsApp Web in `google-chrome`: pick an emoji → it lands in the message
+   box (paste path), and the plain-text clipboard is restored.
+4. Ghostty, Zen, a GTK app and a Qt app: the same insertion.
+5. `Ctrl+Alt+E`: type `laugh`, Enter inserts a laughing emoji.
+6. `👨‍👩‍👧‍👦` and `🇳🇬` insert as single graphemes.
+7. `emojipick --search laugh` prints laughing emoji, tab-separated.
+8. Recents persist after a restart.
+9. Esc inserts nothing and normal typing is unaffected. (Click-away does not
+   dismiss on niri 26.04; use Esc.)
+10. Opening from overview or an empty workspace shows the no-target hint.
+11. In Chrome, an emoji in a text box renders as Apple artwork, not Noto.
 
 ## Development
 
 ```bash
-make test     # cargo tests + generator tests
+make test     # cargo tests + generator tests + niri bind validation
 make lint     # fmt + clippy
 make data     # regenerate data/emoji.json from Unicode/CLDR/iamcal
 ```
