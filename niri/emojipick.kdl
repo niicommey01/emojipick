@@ -1,0 +1,3 @@
+// emojipick — add `include optional=true "emojipick.kdl"` to ~/.config/niri/config.kdl
+Mod+Period { spawn "emojipick" "grid"; }
+Ctrl+Alt+E { spawn "emojipick" "quick"; }

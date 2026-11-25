@@ -157,7 +157,10 @@ mod tests {
     fn chrome_pastes_and_ghostty_types() {
         let c = Config::default();
         assert_eq!(c.resolve_mode(Some("google-chrome")), Resolved::Paste);
-        assert_eq!(c.resolve_mode(Some("com.mitchellh.ghostty")), Resolved::Type);
+        assert_eq!(
+            c.resolve_mode(Some("com.mitchellh.ghostty")),
+            Resolved::Type
+        );
         assert_eq!(
             c.paste_chord(Some("com.mitchellh.ghostty")),
             PasteChord::CtrlShiftV

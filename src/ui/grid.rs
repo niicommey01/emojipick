@@ -41,9 +41,14 @@ pub fn build(
 
     let scroller = gtk4::ScrolledWindow::new();
     scroller.set_vexpand(true);
+    scroller.set_hexpand(true);
+    scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     let flow = gtk4::FlowBox::new();
     flow.set_min_children_per_line(8);
     flow.set_max_children_per_line(8);
+    flow.set_homogeneous(true);
+    flow.set_hexpand(true);
+    flow.set_valign(gtk4::Align::Start);
     flow.set_selection_mode(gtk4::SelectionMode::None);
     flow.set_activate_on_single_click(true);
     flow.set_row_spacing(2);
@@ -121,8 +126,7 @@ pub fn build(
         })
     };
 
-    let chip_buttons: Rc<RefCell<Vec<(String, gtk4::Button)>>> =
-        Rc::new(RefCell::new(Vec::new()));
+    let chip_buttons: Rc<RefCell<Vec<(String, gtk4::Button)>>> = Rc::new(RefCell::new(Vec::new()));
     for (slug, label) in model::categories() {
         let button = gtk4::Button::with_label(&label);
         button.add_css_class("chip");
@@ -158,6 +162,15 @@ pub fn build(
     {
         let app = app.clone();
         let window = window.clone();
+        entry.connect_stop_search(move |_| {
+            window.close();
+            app.quit();
+        });
+    }
+
+    {
+        let app = app.clone();
+        let window = window.clone();
         let target = target.clone();
         let history = history.clone();
         let history_path = history_path.clone();
@@ -173,8 +186,10 @@ pub fn build(
     }
 
     let key = gtk4::EventControllerKey::new();
+    key.set_propagation_phase(gtk4::PropagationPhase::Capture);
     {
         let app = app.clone();
+        let window = window.clone();
         let entry = entry.clone();
         let selected = selected.clone();
         let chars = chars.clone();
@@ -184,6 +199,7 @@ pub fn build(
             match keyval {
                 Key::Escape => {
                     if entry.text().is_empty() {
+                        window.close();
                         app.quit();
                     } else {
                         entry.set_text("");
@@ -222,7 +238,9 @@ pub fn build(
 
     {
         let entry = entry.clone();
-        gtk4::glib::idle_add_local_once(move || { entry.grab_focus(); });
+        gtk4::glib::idle_add_local_once(move || {
+            entry.grab_focus();
+        });
     }
 
     rebuild();

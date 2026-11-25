@@ -6,7 +6,12 @@ pub fn try_acquire(path: &Path) -> Option<File> {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let file = OpenOptions::new().create(true).write(true).open(path).ok()?;
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)
+        .ok()?;
     if file.try_lock_exclusive().is_ok() {
         Some(file)
     } else {

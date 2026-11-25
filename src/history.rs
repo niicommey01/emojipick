@@ -49,13 +49,10 @@ impl History {
 
     pub fn record(&mut self, ch: &str, now: SystemTime) {
         let secs = unix_secs(now);
-        let entry = self
-            .entries
-            .entry(ch.to_string())
-            .or_insert(Entry {
-                count: 0,
-                last_used: secs,
-            });
+        let entry = self.entries.entry(ch.to_string()).or_insert(Entry {
+            count: 0,
+            last_used: secs,
+        });
         entry.count += 1;
         entry.last_used = secs;
 
@@ -94,11 +91,7 @@ impl History {
             self.frecency(b, now)
                 .partial_cmp(&self.frecency(a, now))
                 .unwrap_or(Ordering::Equal)
-                .then_with(|| {
-                    self.entries[*b]
-                        .last_used
-                        .cmp(&self.entries[*a].last_used)
-                })
+                .then_with(|| self.entries[*b].last_used.cmp(&self.entries[*a].last_used))
                 .then_with(|| b.cmp(a))
         });
         items.into_iter().take(limit).cloned().collect()
@@ -106,9 +99,7 @@ impl History {
 }
 
 fn unix_secs(now: SystemTime) -> u64 {
-    now.duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
+    now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
 }
 
 #[cfg(test)]

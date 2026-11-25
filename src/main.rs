@@ -15,9 +15,7 @@ fn main() -> std::process::ExitCode {
             std::process::ExitCode::SUCCESS
         }
         cli::Command::Help => {
-            println!(
-                "usage: emojipick <grid|quick> | --search <query> [--limit N] | --version"
-            );
+            println!("usage: emojipick <grid|quick> | --search <query> [--limit N] | --version");
             std::process::ExitCode::SUCCESS
         }
         cli::Command::Search { query, limit } => {

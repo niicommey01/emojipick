@@ -84,7 +84,11 @@ pub fn rank<'a>(
             .then_with(|| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal))
             .then_with(|| a.2.cmp(&b.2))
     });
-    scored.into_iter().take(limit).map(|(_, _, _, e)| e).collect()
+    scored
+        .into_iter()
+        .take(limit)
+        .map(|(_, _, _, e)| e)
+        .collect()
 }
 
 pub fn damerau_levenshtein_le1(a: &str, b: &str) -> bool {

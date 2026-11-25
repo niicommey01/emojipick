@@ -77,13 +77,7 @@ pub fn build(
 
             let query = entry.text().to_string();
             let items = if search::normalize(&query).is_empty() {
-                model::filtered(
-                    &dataset,
-                    "recent",
-                    "",
-                    &history.borrow(),
-                    SystemTime::now(),
-                )
+                model::filtered(&dataset, "recent", "", &history.borrow(), SystemTime::now())
             } else {
                 search::rank(
                     &dataset,
@@ -158,6 +152,15 @@ pub fn build(
     {
         let app = app.clone();
         let window = window.clone();
+        entry.connect_stop_search(move |_| {
+            window.close();
+            app.quit();
+        });
+    }
+
+    {
+        let app = app.clone();
+        let window = window.clone();
         let target = target.clone();
         let history = history.clone();
         let history_path = history_path.clone();
@@ -185,8 +188,10 @@ pub fn build(
     }
 
     let key = gtk4::EventControllerKey::new();
+    key.set_propagation_phase(gtk4::PropagationPhase::Capture);
     {
         let app = app.clone();
+        let window = window.clone();
         let entry = entry.clone();
         let selected = selected.clone();
         let chars = chars.clone();
@@ -196,6 +201,7 @@ pub fn build(
             use gtk4::gdk::Key;
             match keyval {
                 Key::Escape => {
+                    window.close();
                     app.quit();
                     gtk4::glib::Propagation::Stop
                 }
@@ -225,7 +231,9 @@ pub fn build(
 
     {
         let entry = entry.clone();
-        gtk4::glib::idle_add_local_once(move || { entry.grab_focus(); });
+        gtk4::glib::idle_add_local_once(move || {
+            entry.grab_focus();
+        });
     }
 
     rebuild();

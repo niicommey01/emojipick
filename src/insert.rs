@@ -50,10 +50,7 @@ impl System for RealSystem {
         if !is_text_mime(&String::from_utf8_lossy(&types.stdout)) {
             return None;
         }
-        let output = Command::new("wl-paste")
-            .arg("--no-newline")
-            .output()
-            .ok()?;
+        let output = Command::new("wl-paste").arg("--no-newline").output().ok()?;
         if !output.status.success() {
             return None;
         }
@@ -77,9 +74,10 @@ impl System for RealSystem {
 }
 
 pub fn is_text_mime(list_types: &str) -> bool {
-    list_types.lines().map(str::trim).any(|mime| {
-        mime.starts_with("text/") || matches!(mime, "UTF8_STRING" | "STRING" | "TEXT")
-    })
+    list_types
+        .lines()
+        .map(str::trim)
+        .any(|mime| mime.starts_with("text/") || matches!(mime, "UTF8_STRING" | "STRING" | "TEXT"))
 }
 
 pub fn chord_args(chord: PasteChord) -> &'static [&'static str] {
@@ -91,12 +89,7 @@ pub fn chord_args(chord: PasteChord) -> &'static [&'static str] {
     }
 }
 
-pub fn insert(
-    text: &str,
-    target: &WindowInfo,
-    cfg: &Config,
-    sys: &dyn System,
-) -> Result<()> {
+pub fn insert(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System) -> Result<()> {
     sys.focus_window(target.id)?;
     match cfg.resolve_mode(target.app_id.as_deref()) {
         Resolved::Type => {
@@ -109,12 +102,7 @@ pub fn insert(
     }
 }
 
-fn insert_paste(
-    text: &str,
-    target: &WindowInfo,
-    cfg: &Config,
-    sys: &dyn System,
-) -> Result<()> {
+fn insert_paste(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System) -> Result<()> {
     let previous = sys.read_clipboard();
     sys.write_clipboard(text)?;
     sys.sleep(Duration::from_millis(60));
@@ -201,9 +189,7 @@ mod tests {
         }
 
         fn write_clipboard(&self, text: &str) -> anyhow::Result<()> {
-            self.calls
-                .borrow_mut()
-                .push(format!("clip-write:{text}"));
+            self.calls.borrow_mut().push(format!("clip-write:{text}"));
             self.clip.replace(Some(text.to_string()));
             Ok(())
         }

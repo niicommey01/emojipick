@@ -1,4 +1,3 @@
-
 use gtk4_layer_shell::{KeyboardMode, Layer, LayerShell};
 
 pub fn overlay(

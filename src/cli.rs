@@ -60,7 +60,13 @@ mod tests {
     #[test]
     fn parses_search_and_limit() {
         match parse(
-            ["--search".into(), "laugh".into(), "--limit".into(), "3".into()].into_iter(),
+            [
+                "--search".into(),
+                "laugh".into(),
+                "--limit".into(),
+                "3".into(),
+            ]
+            .into_iter(),
         )
         .unwrap()
         {
