@@ -20,9 +20,12 @@ cat > "$HOME/.config/fcitx5/conf/quickphrase.conf" <<'CONF'
 0=Control+Alt+E
 CONF
 
-"$(dirname "$0")/build-quickphrase.sh"
+repo_root=$(cd "$(dirname "$0")/.." && pwd)
+"$repo_root/scripts/build-quickphrase.sh"
 
-mkdir -p "$HOME/.local/share/fcitx5/data/quickphrase.d"
+mkdir -p "$HOME/.local/share/fcitx5/data/quickphrase.d" "$HOME/.local/share/fcitx5/themes/emojipick"
+install -Dm644 "$repo_root/data/emojipick.mb" "$HOME/.local/share/fcitx5/data/quickphrase.d/emojipick.mb"
+install -m644 "$repo_root/fcitx/theme/"* "$HOME/.local/share/fcitx5/themes/emojipick/"
 touch "$HOME/.local/share/fcitx5/data/quickphrase.d/emoji.mb.disable"
 touch "$HOME/.local/share/fcitx5/data/quickphrase.d/latex.mb.disable"
 
@@ -34,7 +37,7 @@ fi
 
 gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
     --method org.fcitx.Fcitx.Controller1.SetConfig "fcitx://config/addon/classicui" \
-    "<{'Theme': <'default-dark'>, 'DarkTheme': <'default-dark'>, 'UseDarkTheme': <'False'>, 'Vertical Candidate List': <'True'>, 'Font': <'Adwaita Sans 16'>, 'PerScreenDPI': <'True'>}>" >/dev/null 2>&1 || true
+    "<{'Theme': <'emojipick'>, 'DarkTheme': <'emojipick'>, 'UseDarkTheme': <'False'>, 'Vertical Candidate List': <'False'>, 'Font': <'Adwaita Sans 16'>, 'PerScreenDPI': <'True'>}>" >/dev/null 2>&1 || true
 
 fcitx5-remote -r 2>/dev/null || true
 gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \

@@ -124,9 +124,12 @@ Ctrl+Alt+E   →   laugh   →   choose 😂 / 😆   →   Enter
 ```
 
 Candidates are emoji-only (spell suggestions, kaomoji and LaTeX tables are
-disabled), shown in a dark vertical candidate panel without the old
-“Quick Phrase:” label, and **Enter inserts the highlighted emoji** — not the
-typed text.
+disabled), shown left-to-right in a dark translucent panel with a Gaussian
+blur behind it. Pressing the trigger shows a `:` marker in the text box, the
+old “Quick Phrase:” label is gone, and **Enter inserts the highlighted
+emoji** — not the typed text. Matching uses a generated alias table (names,
+keywords and shortcodes) with prefix and substring fallback; multi-word
+queries use their last word.
 `make fcitx` builds a user-local patched quickphrase module for this and loads
 it through `FCITX_ADDON_DIRS`; rerun it after a Fcitx update. Fcitx's emoji
 addon supplies the candidates; focus never leaves the field. The same environment is also in niri's

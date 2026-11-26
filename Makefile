@@ -17,6 +17,7 @@ lint:
 
 data:
 	cd tools && python3 gen_data.py --out ../data/emoji.json
+	python3 tools/gen_fcitx_data.py
 
 font:
 	./scripts/install-font.sh

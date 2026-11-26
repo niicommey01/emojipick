@@ -1,8 +1,76 @@
+diff --git a/src/modules/quickphrase/quickphraseprovider.cpp b/src/modules/quickphrase/quickphraseprovider.cpp
+index 9a25155..3cc07b1 100644
+--- a/src/modules/quickphrase/quickphraseprovider.cpp
++++ b/src/modules/quickphrase/quickphraseprovider.cpp
+@@ -6,6 +6,8 @@
+  */
+ #include "quickphraseprovider.h"
+ #include <fcntl.h>
++#include <algorithm>
++#include <cctype>
+ #include <cstddef>
+ #include <istream>
+ #include <string>
+@@ -29,16 +31,42 @@ namespace fcitx {
+ bool BuiltInQuickPhraseProvider::populate(
+     InputContext *, const std::string &userInput,
+     const QuickPhraseAddCandidateCallbackV2 &addCandidate) {
+-    auto start = map_.lower_bound(userInput);
+-    auto end = map_.end();
++    // Use the last typed word, lowercased, so "flag nigeria" can find the
++    // "nigeria" alias. Quick Phrase keys are single tokens.
++    std::string lookup = userInput;
++    if (auto pos = lookup.find_last_of(" \t"); pos != std::string::npos) {
++        lookup = lookup.substr(pos + 1);
++    }
++    std::transform(lookup.begin(), lookup.end(), lookup.begin(),
++                   [](unsigned char c) { return std::tolower(c); });
++    if (lookup.empty()) {
++        return true;
++    }
+ 
++    auto start = map_.lower_bound(lookup);
++    auto end = map_.end();
+     for (; start != end; start++) {
+-        if (!start->first.starts_with(userInput)) {
++        if (!start->first.starts_with(lookup)) {
+             break;
+         }
+-        addCandidate(start->second, start->second, start->first,
++        addCandidate(start->second, start->second, "",
+                      QuickPhraseAction::Commit);
+     }
++
++    // Prefix is best, then allow a bounded substring pass so words inside
++    // longer aliases ("ears" -> tears) still match.
++    if (lookup.size() >= 2) {
++        size_t added = 0;
++        for (const auto &[key, value] : map_) {
++            if (key.starts_with(lookup) || key.find(lookup) == std::string::npos) {
++                continue;
++            }
++            addCandidate(value, value, "", QuickPhraseAction::Commit);
++            if (++added >= 40) {
++                break;
++            }
++        }
++    }
+     return true;
+ }
+ void BuiltInQuickPhraseProvider::reloadConfig() {
 diff --git a/src/modules/quickphrase/quickphrasetempmode.cpp b/src/modules/quickphrase/quickphrasetempmode.cpp
-index d30acba..32bf3fd 100644
+index d30acba..1135c6b 100644
 --- a/src/modules/quickphrase/quickphrasetempmode.cpp
 +++ b/src/modules/quickphrase/quickphrasetempmode.cpp
-@@ -181,6 +181,14 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
+@@ -10,6 +10,7 @@
+ #include <memory>
+ #include <string>
+ #include <string_view>
++#include <unordered_set>
+ #include <utility>
+ #include "fcitx-utils/capabilityflags.h"
+ #include "fcitx-utils/i18n.h"
+@@ -181,6 +182,14 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
      }
      if (keyEvent.key().check(FcitxKey_Return) ||
          keyEvent.key().check(FcitxKey_KP_Enter)) {
@@ -17,21 +85,49 @@ index d30acba..32bf3fd 100644
          if (!state->typed_ && state->buffer_.empty() && !state->str_.empty() &&
              !state->alt_.empty()) {
              inputContext->commitString(state->alt_);
-@@ -352,8 +360,7 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+@@ -352,8 +361,8 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
          candidateList->setPageSize(
              quickPhrase_->instance()->globalConfig().defaultPageSize());
          QuickPhraseProvider *providers[] = {&quickPhrase_->callbackProvider(),
 -                                            &quickPhrase_->builtinProvider(),
 -                                            &quickPhrase_->spellProvider()};
 +                                            &quickPhrase_->builtinProvider()};
++        std::unordered_set<std::string> seen;
          QuickPhraseAction selectionKeyAction =
              QuickPhraseAction::DigitSelection;
          std::string autoCommit;
-@@ -413,7 +420,7 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
-         preedit.append(state->buffer_.userInput(), format);
+@@ -362,7 +371,7 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+             if (!provider->populate(
+                     inputContext, state->buffer_.userInput(),
+                     [this, &candidateList, &selectionKeyAction, &autoCommit,
+-                     &autoCommitSet](
++                     &autoCommitSet, &seen](
+                         const std::string &word, const std::string &aux,
+                         const std::string &comment, QuickPhraseAction action) {
+                         if (!autoCommitSet &&
+@@ -374,6 +383,9 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+                             return;
+                         }
+                         if (!word.empty()) {
++                            if (!seen.insert(word).second) {
++                                return;
++                            }
+                             candidateList->append<QuickPhraseCandidateWord>(
+                                 this, word, aux, comment, action);
+                         } else if (action ==
+@@ -411,9 +423,14 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
      }
-     preedit.setCursor(state->prefix_.size() + state->buffer_.cursorByChar());
+     if (!state->buffer_.empty()) {
+         preedit.append(state->buffer_.userInput(), format);
++    } else {
++        preedit.append(Text(":"));
+     }
+-    preedit.setCursor(state->prefix_.size() + state->buffer_.cursorByChar());
 -    Text auxUp(_("Quick Phrase: "));
++    preedit.setCursor(state->prefix_.size() +
++                      (state->buffer_.empty()
++                           ? 1
++                           : state->buffer_.cursorByChar()));
 +    Text auxUp;
      if (!state->typed_) {
          auxUp.append(state->text_);
