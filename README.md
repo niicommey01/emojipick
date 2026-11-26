@@ -3,8 +3,11 @@
 A macOS-Spotlight-style emoji picker for niri, using Apple Color Emoji
 everywhere.
 
-- `Mod+.` — grid (primary): category icons, search, recents, keyboard and mouse.
-- `Ctrl+Alt+E` — quick search (secondary): type names/keywords, Enter inserts.
+- `Mod+.` — grid: category icons, search, recents, keyboard and mouse.
+- `Ctrl+Alt+E` — inline emoji search through Fcitx5 Quick Phrase (types into
+  the focused text box, candidate popup at the caret).
+- `Ctrl+Alt+Shift+E` — the overlay quick search, kept as a fallback for apps
+  that do not route input to Fcitx.
 
 The panel is translucent with niri's Gaussian backdrop blur. Selections are
 typed into the focused app with `wtype`; Chromium/Electron apps use
@@ -99,7 +102,39 @@ override in your config is safer.
 Without the layer rule the panel still works, but it is only translucent —
 the wallpaper behind it is sharp.
 
-`make print-binds` prints the file.
+`make print-binds` prints the file. `Ctrl+Alt+E` is intentionally not in the
+niri binds: it belongs to Fcitx so it can insert inline. `Ctrl+Alt+Shift+E`
+opens the overlay quick search as a fallback.
+
+## Inline emoji search (Fcitx5)
+
+```bash
+make fcitx
+```
+
+This writes the Fcitx environment (`XMODIFIERS`, `GTK_IM_MODULE`,
+`QT_IM_MODULE`), copies the Fcitx autostart entry, and sets Quick Phrase's
+trigger to `Ctrl+Alt+E`. Log in once (or restart the app) so it reads the
+environment.
+
+Type in any text box:
+
+```
+Ctrl+Alt+E   →   laugh   →   choose 😂 / 😆   →   Enter
+```
+
+Fcitx's emoji addon supplies the candidates and commits the chosen emoji into
+the field; focus never leaves the app. The same environment is also in niri's
+`environment {}` block for apps spawned after a config reload.
+
+Chromium under XWayland (Ardia's default) needs `GTK_IM_MODULE=fcitx` and a
+restart to use the GTK input module. Native-Wayland Chromium needs:
+
+```bash
+chromium --ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3
+```
+
+If an app does not route to Fcitx, use `Ctrl+Alt+Shift+E` for the overlay.
 
 ## Configuration
 
@@ -162,9 +197,11 @@ Run these on the live session, in order:
 2. `Mod+.` opens a blurred, translucent panel with category icons and
    recents; clicking an emoji inserts it and leaves the panel open; Esc
    closes it and `niri validate` passes.
-3. WhatsApp Web in Ardia or `google-chrome`: pick an emoji → it lands in the
-   message box (paste path), and the plain-text clipboard is restored.
-   Ardia is detected as Chromium from its bundle, not from an app-id list.
+3. Inline: in a text box, `Ctrl+Alt+E`, type `laugh`, pick 😂/😆, Enter — the
+   emoji lands at the caret.
+4. WhatsApp Web in Ardia or `google-chrome`: pick an emoji from the overlay
+   (`Mod+.`) → it lands in the message box (paste path), and the plain-text
+   clipboard is restored. Ardia is detected as Chromium from its bundle.
 4. Ghostty, Zen, a GTK app and a Qt app: the same insertion.
 5. `Ctrl+Alt+E`: type `laugh`, Enter inserts a laughing emoji.
 6. `👨‍👩‍👧‍👦` and `🇳🇬` insert as single graphemes.

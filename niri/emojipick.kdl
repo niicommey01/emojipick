@@ -7,7 +7,7 @@
 
 binds {
     Mod+Period { spawn "emojipick" "grid"; }
-    Ctrl+Alt+E { spawn "emojipick" "quick"; }
+    Ctrl+Alt+Shift+E { spawn "emojipick" "quick"; }
 }
 
 // Gaussian backdrop blur and a soft macOS-style shadow behind the picker.
