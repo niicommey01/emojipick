@@ -16,7 +16,7 @@ fi
 
 cat > "$HOME/.config/fcitx5/conf/quickphrase.conf" <<'CONF'
 [TriggerKey]
-0=Control+Alt+e
+0=Control+Alt+E
 CONF
 
 fcitx5-remote -r 2>/dev/null || true
