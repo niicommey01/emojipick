@@ -187,3 +187,5 @@ make data     # regenerate data/emoji.json from Unicode/CLDR/iamcal
 Data is generated from Unicode 17.0 `emoji-test.txt`, CLDR `release-48`
 annotations and `iamcal/emoji-data`, keeping 1914 fully-qualified
 tone-less entries. The JSON is committed so builds are offline.
+
+Category icons are from [Bootstrap Icons](https://icons.getbootstrap.com/) (MIT).
