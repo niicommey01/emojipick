@@ -74,6 +74,7 @@ pub struct Config {
     pub max_results: usize,
     pub insertion: InsertionMode,
     pub history_limit: usize,
+    pub stay_open: bool,
     pub theme: Theme,
     pub app_rules: Vec<AppRule>,
 }
@@ -84,6 +85,7 @@ impl Default for Config {
             max_results: 12,
             insertion: InsertionMode::Auto,
             history_limit: 256,
+            stay_open: true,
             theme: Theme::default(),
             app_rules: Vec::new(),
         }
@@ -181,6 +183,7 @@ mod tests {
         assert_eq!(c.history_limit, 256);
         assert_eq!(c.insertion, InsertionMode::Auto);
         assert_eq!(c.theme.radius, 14);
+        assert!(c.stay_open);
     }
 
     #[test]

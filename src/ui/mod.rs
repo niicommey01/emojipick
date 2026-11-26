@@ -5,7 +5,7 @@ use crate::insert::{insert, RealSystem};
 use crate::niri::WindowInfo;
 use crate::paths;
 use gtk4::prelude::*;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
@@ -118,13 +118,12 @@ pub(crate) fn accept(
     history_path: &Path,
     cfg: &Config,
     ch: &str,
-    accepted: &Rc<Cell<bool>>,
+    entry: &gtk4::SearchEntry,
 ) {
     let Some(target) = target.clone() else {
         return;
     };
 
-    accepted.set(true);
     {
         let mut history = history.borrow_mut();
         history.record(ch, SystemTime::now());
@@ -133,6 +132,8 @@ pub(crate) fn accept(
 
     window.set_visible(false);
     let app = app.clone();
+    let window = window.clone();
+    let entry = entry.clone();
     let cfg = cfg.clone();
     let ch = ch.to_string();
     gtk4::glib::timeout_add_local_once(Duration::from_millis(90), move || {
@@ -146,7 +147,12 @@ pub(crate) fn accept(
                 ])
                 .status();
         }
-        app.quit();
+        if cfg.stay_open {
+            window.present();
+            entry.grab_focus();
+        } else {
+            app.quit();
+        }
     });
 }
 

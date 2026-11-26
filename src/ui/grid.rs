@@ -53,7 +53,6 @@ pub fn build(
     let selected = Rc::new(Cell::new(0usize));
     let chars: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let buttons: Rc<RefCell<Vec<gtk4::Button>>> = Rc::new(RefCell::new(Vec::new()));
-    let accepted = Rc::new(Cell::new(false));
 
     let rebuild: Rc<dyn Fn()> = {
         let scroller = scroller.clone();
@@ -70,7 +69,7 @@ pub fn build(
         let target = target.clone();
         let app = app.clone();
         let window = window.clone();
-        let accepted = accepted.clone();
+        let entry = entry.clone();
         Rc::new(move || {
             let flow = new_flow();
             scroller.set_child(Some(&flow));
@@ -103,7 +102,7 @@ pub fn build(
                 let history_path = history_path.clone();
                 let cfg = cfg.clone();
                 let ch = emoji.char.clone();
-                let accepted = accepted.clone();
+                let entry = entry.clone();
                 button.connect_clicked(move |_| {
                     super::accept(
                         &app,
@@ -113,7 +112,7 @@ pub fn build(
                         &history_path,
                         &cfg,
                         &ch,
-                        &accepted,
+                        &entry,
                     );
                 });
                 flow.insert(&button, -1);
@@ -192,7 +191,7 @@ pub fn build(
         let cfg = cfg.clone();
         let selected = selected.clone();
         let chars = chars.clone();
-        let accepted = accepted.clone();
+        let entry_for_focus = entry.clone();
         entry.connect_activate(move |_| {
             let index = selected.get();
             if let Some(ch) = chars.borrow().get(index).cloned() {
@@ -204,7 +203,7 @@ pub fn build(
                     &history_path,
                     &cfg,
                     &ch,
-                    &accepted,
+                    &entry_for_focus,
                 );
             }
         });

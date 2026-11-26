@@ -109,6 +109,7 @@ Optional `~/.config/emojipick/config.toml`:
 max_results = 12
 insertion = "auto"   # auto | type | paste
 history_limit = 256
+stay_open = true     # keep the panel open for several insertions; Esc closes
 
 [theme]
 background = "#1e1e24"
@@ -134,6 +135,9 @@ state paths use the XDG variables.
 
 ## Behaviour and limits
 
+- After inserting, the panel stays open so you can insert several emoji in a
+  row (`stay_open = true`). Each insert briefly hands focus to the target and
+  returns. Esc closes the panel.
 - Type path: single emoji are typed directly; the clipboard is untouched.
 - Paste path: only a plain-text clipboard is snapshotted and restored, and
   only if it still holds the emoji; rich or file clipboard contents are
@@ -156,7 +160,8 @@ Run these on the live session, in order:
 
 1. `fc-match emoji` and the Flatpak check above both report Apple Color Emoji.
 2. `Mod+.` opens a blurred, translucent panel with category icons and
-   recents; Esc closes it and `niri validate` passes.
+   recents; clicking an emoji inserts it and leaves the panel open; Esc
+   closes it and `niri validate` passes.
 3. WhatsApp Web in Ardia or `google-chrome`: pick an emoji → it lands in the
    message box (paste path), and the plain-text clipboard is restored.
    Ardia is detected as Chromium from its bundle, not from an app-id list.
