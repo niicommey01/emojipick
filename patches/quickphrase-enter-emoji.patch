@@ -1,0 +1,29 @@
+diff --git a/src/modules/quickphrase/quickphrasetempmode.cpp b/src/modules/quickphrase/quickphrasetempmode.cpp
+index d30acba..cb033f3 100644
+--- a/src/modules/quickphrase/quickphrasetempmode.cpp
++++ b/src/modules/quickphrase/quickphrasetempmode.cpp
+@@ -181,6 +181,14 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
+     }
+     if (keyEvent.key().check(FcitxKey_Return) ||
+         keyEvent.key().check(FcitxKey_KP_Enter)) {
++        if (candidateList && !candidateList->empty()) {
++            int idx = candidateList->cursorIndex();
++            if (idx < 0) {
++                idx = 0;
++            }
++            candidateList->candidate(idx).select(inputContext);
++            return true;
++        }
+         if (!state->typed_ && state->buffer_.empty() && !state->str_.empty() &&
+             !state->alt_.empty()) {
+             inputContext->commitString(state->alt_);
+@@ -352,8 +360,7 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+         candidateList->setPageSize(
+             quickPhrase_->instance()->globalConfig().defaultPageSize());
+         QuickPhraseProvider *providers[] = {&quickPhrase_->callbackProvider(),
+-                                            &quickPhrase_->builtinProvider(),
+-                                            &quickPhrase_->spellProvider()};
++                                            &quickPhrase_->builtinProvider()};
+         QuickPhraseAction selectionKeyAction =
+             QuickPhraseAction::DigitSelection;
+         std::string autoCommit;

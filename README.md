@@ -123,8 +123,11 @@ Type in any text box:
 Ctrl+Alt+E   →   laugh   →   choose 😂 / 😆   →   Enter
 ```
 
-Fcitx's emoji addon supplies the candidates and commits the chosen emoji into
-the field; focus never leaves the app. The same environment is also in niri's
+Candidates are emoji-only (spell suggestions, kaomoji and LaTeX tables are
+disabled), and **Enter inserts the highlighted emoji** — not the typed text.
+`make fcitx` builds a user-local patched quickphrase module for this and loads
+it through `FCITX_ADDON_DIRS`; rerun it after a Fcitx update. Fcitx's emoji
+addon supplies the candidates; focus never leaves the field. The same environment is also in niri's
 `environment {}` block for apps spawned after a config reload.
 
 The trigger lives in `[TriggerKey]` as `0=Control+Alt+E`; a `TriggerKey=` line

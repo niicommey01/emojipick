@@ -4,10 +4,11 @@ set -euo pipefail
 # trigger. Safe to rerun.
 mkdir -p "$HOME/.config/environment.d" "$HOME/.config/autostart" "$HOME/.config/fcitx5/conf"
 
-cat > "$HOME/.config/environment.d/90-fcitx.conf" <<'CONF'
+cat > "$HOME/.config/environment.d/90-fcitx.conf" <<CONF
 XMODIFIERS=@im=fcitx
 GTK_IM_MODULE=fcitx
 QT_IM_MODULE=fcitx
+FCITX_ADDON_DIRS=$HOME/.local/lib/fcitx5:/usr/lib64/fcitx5
 CONF
 
 if [ -f /usr/share/applications/org.fcitx.Fcitx5.desktop ]; then
@@ -18,6 +19,18 @@ cat > "$HOME/.config/fcitx5/conf/quickphrase.conf" <<'CONF'
 [TriggerKey]
 0=Control+Alt+E
 CONF
+
+"$(dirname "$0")/build-quickphrase.sh"
+
+mkdir -p "$HOME/.local/share/fcitx5/data/quickphrase.d"
+touch "$HOME/.local/share/fcitx5/data/quickphrase.d/emoji.mb.disable"
+touch "$HOME/.local/share/fcitx5/data/quickphrase.d/latex.mb.disable"
+
+if pgrep -x fcitx5 >/dev/null; then
+    fcitx5-remote -e >/dev/null 2>&1 || true
+    sleep 0.5
+    FCITX_ADDON_DIRS="$HOME/.local/lib/fcitx5:/usr/lib64/fcitx5" fcitx5 -d >/dev/null 2>&1 || true
+fi
 
 fcitx5-remote -r 2>/dev/null || true
 gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
