@@ -59,7 +59,7 @@ index 9a25155..3cc07b1 100644
  }
  void BuiltInQuickPhraseProvider::reloadConfig() {
 diff --git a/src/modules/quickphrase/quickphrasetempmode.cpp b/src/modules/quickphrase/quickphrasetempmode.cpp
-index d30acba..1135c6b 100644
+index d30acba..9a7aff0 100644
 --- a/src/modules/quickphrase/quickphrasetempmode.cpp
 +++ b/src/modules/quickphrase/quickphrasetempmode.cpp
 @@ -10,6 +10,7 @@
@@ -70,7 +70,46 @@ index d30acba..1135c6b 100644
  #include <utility>
  #include "fcitx-utils/capabilityflags.h"
  #include "fcitx-utils/i18n.h"
-@@ -181,6 +182,14 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
+@@ -36,10 +37,11 @@ public:
+     QuickPhraseCandidateWord(QuickPhraseTempMode *tempMode, std::string commit,
+                              const std::string &display,
+                              const std::string &comment,
+-                             QuickPhraseAction action)
++                             QuickPhraseAction action, int label)
+         : CandidateWord(Text(display)), tempMode_(tempMode),
+           commit_(std::move(commit)), action_(action) {
+         setComment(Text(comment));
++        setCustomLabel(Text(std::to_string(label)));
+     }
+ 
+     void select(InputContext *inputContext) const override {
+@@ -121,6 +123,25 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
+             return true;
+         }
+ 
++        // Left/Right browse the emoji carousel, wrapping at the ends.
++        if (!candidateList->empty() &&
++            (keyEvent.check(Key(FcitxKey_Left)) ||
++             keyEvent.check(Key(FcitxKey_Right)))) {
++            if (auto *bulk = candidateList->toBulkCursor()) {
++                const int size = candidateList->size();
++                if (size > 0) {
++                    int index = bulk->globalCursorIndex();
++                    index = keyEvent.check(Key(FcitxKey_Left))
++                                ? (index - 1 + size) % size
++                                : (index + 1) % size;
++                    bulk->setGlobalCursorIndex(index);
++                    inputContext->updateUserInterface(
++                        UserInterfaceComponent::InputPanel);
++                }
++            }
++            return true;
++        }
++
+         if (keyEvent.checkKeyList(
+                 quickPhrase_->instance()->globalConfig().defaultPrevPage())) {
+             auto *pageable = candidateList->toPageable();
+@@ -181,6 +202,14 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
      }
      if (keyEvent.key().check(FcitxKey_Return) ||
          keyEvent.key().check(FcitxKey_KP_Enter)) {
@@ -85,7 +124,7 @@ index d30acba..1135c6b 100644
          if (!state->typed_ && state->buffer_.empty() && !state->str_.empty() &&
              !state->alt_.empty()) {
              inputContext->commitString(state->alt_);
-@@ -352,8 +361,8 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+@@ -352,17 +381,18 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
          candidateList->setPageSize(
              quickPhrase_->instance()->globalConfig().defaultPageSize());
          QuickPhraseProvider *providers[] = {&quickPhrase_->callbackProvider(),
@@ -95,17 +134,19 @@ index d30acba..1135c6b 100644
 +        std::unordered_set<std::string> seen;
          QuickPhraseAction selectionKeyAction =
              QuickPhraseAction::DigitSelection;
++        int labelIndex = 1;
          std::string autoCommit;
-@@ -362,7 +371,7 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+         bool autoCommitSet = false;
+         for (auto *provider : providers) {
              if (!provider->populate(
                      inputContext, state->buffer_.userInput(),
                      [this, &candidateList, &selectionKeyAction, &autoCommit,
 -                     &autoCommitSet](
-+                     &autoCommitSet, &seen](
++                     &autoCommitSet, &seen, &labelIndex](
                          const std::string &word, const std::string &aux,
                          const std::string &comment, QuickPhraseAction action) {
                          if (!autoCommitSet &&
-@@ -374,6 +383,9 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+@@ -374,8 +404,12 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
                              return;
                          }
                          if (!word.empty()) {
@@ -113,9 +154,13 @@ index d30acba..1135c6b 100644
 +                                return;
 +                            }
                              candidateList->append<QuickPhraseCandidateWord>(
-                                 this, word, aux, comment, action);
+-                                this, word, aux, comment, action);
++                                this, word, aux, comment, action,
++                                labelIndex++);
                          } else if (action ==
-@@ -411,9 +423,14 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+                                        QuickPhraseAction::DigitSelection ||
+                                    action ==
+@@ -411,9 +445,14 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
      }
      if (!state->buffer_.empty()) {
          preedit.append(state->buffer_.userInput(), format);
