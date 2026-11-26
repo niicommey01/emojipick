@@ -268,8 +268,6 @@ pub fn build(
     }
     window.add_controller(key);
 
-    super::close_on_focus_loss(app, &window, target.as_ref().map(|info| info.id), accepted);
-
     {
         let entry = entry.clone();
         gtk4::glib::idle_add_local_once(move || {

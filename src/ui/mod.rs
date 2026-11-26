@@ -150,26 +150,6 @@ pub(crate) fn accept(
     });
 }
 
-pub(crate) fn close_on_focus_loss(
-    app: &gtk4::Application,
-    window: &gtk4::Window,
-    _target_id: Option<u64>,
-    accepted: Rc<Cell<bool>>,
-) {
-    let app = app.clone();
-    let was_active = Rc::new(Cell::new(false));
-    window.connect_notify_local(Some("is-active"), move |window, _| {
-        if window.is_active() {
-            was_active.set(true);
-            return;
-        }
-        if was_active.get() && !accepted.get() {
-            window.close();
-            app.quit();
-        }
-    });
-}
-
 pub(crate) fn emoji_label(ch: &str) -> gtk4::Label {
     let label = gtk4::Label::new(Some(ch));
     label.add_css_class("emoji-glyph");
