@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::SystemTime;
 
-const COLUMNS: usize = 9;
+const COLUMNS: usize = 4;
 const MAX_GRID_RESULTS: usize = 300;
 
 pub fn build(
@@ -21,7 +21,7 @@ pub fn build(
     target: Option<WindowInfo>,
     monitor: Option<&gtk4::gdk::Monitor>,
 ) -> gtk4::Window {
-    let window = super::window::overlay(app, 720, 600, monitor);
+    let window = super::window::overlay(app, 460, 620, monitor);
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
     root.add_css_class("panel");
     window.set_child(Some(&root));
@@ -37,7 +37,7 @@ pub fn build(
     scroller.set_child(Some(&new_flow()));
     root.append(&scroller);
 
-    let category_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
+    let category_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
     category_bar.add_css_class("category-bar");
     category_bar.set_halign(gtk4::Align::Center);
     category_bar.set_margin_top(4);
@@ -139,7 +139,7 @@ pub fn build(
         Rc::new(RefCell::new(Vec::new()));
     for (slug, label) in model::categories() {
         let image = gtk4::Image::from_icon_name(&model::icon_for(&slug));
-        image.set_pixel_size(22);
+        image.set_pixel_size(18);
         let button = gtk4::Button::new();
         button.set_child(Some(&image));
         button.add_css_class("category-button");

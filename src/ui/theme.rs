@@ -55,9 +55,9 @@ searchentry text {{
     border: none;
     border-radius: 10px;
     padding: 0;
-    min-width: 44px;
-    min-height: 44px;
-    font-size: 28px;
+    min-width: 64px;
+    min-height: 64px;
+    font-size: 34px;
     font-family: "Apple Color Emoji", "Noto Color Emoji";
 }}
 .emoji-cell:hover {{
@@ -97,10 +97,10 @@ searchentry text {{
     background: transparent;
     border: none;
     border-radius: 10px;
-    padding: 8px;
+    padding: 6px;
     color: {muted_strong};
-    min-width: 38px;
-    min-height: 38px;
+    min-width: 28px;
+    min-height: 28px;
 }}
 .category-button:hover {{
     background: {surface};
