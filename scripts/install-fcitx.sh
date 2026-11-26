@@ -32,6 +32,10 @@ if pgrep -x fcitx5 >/dev/null; then
     FCITX_ADDON_DIRS="$HOME/.local/lib/fcitx5:/usr/lib64/fcitx5" fcitx5 -d >/dev/null 2>&1 || true
 fi
 
+gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
+    --method org.fcitx.Fcitx.Controller1.SetConfig "fcitx://config/addon/classicui" \
+    "<{'Theme': <'default-dark'>, 'DarkTheme': <'default-dark'>, 'UseDarkTheme': <'False'>, 'Vertical Candidate List': <'True'>, 'Font': <'Adwaita Sans 16'>, 'PerScreenDPI': <'True'>}>" >/dev/null 2>&1 || true
+
 fcitx5-remote -r 2>/dev/null || true
 gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
     --method org.fcitx.Fcitx.Controller1.ReloadAddonConfig quickphrase >/dev/null 2>&1 || true

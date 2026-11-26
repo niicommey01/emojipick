@@ -1,5 +1,5 @@
 diff --git a/src/modules/quickphrase/quickphrasetempmode.cpp b/src/modules/quickphrase/quickphrasetempmode.cpp
-index d30acba..cb033f3 100644
+index d30acba..32bf3fd 100644
 --- a/src/modules/quickphrase/quickphrasetempmode.cpp
 +++ b/src/modules/quickphrase/quickphrasetempmode.cpp
 @@ -181,6 +181,14 @@ bool QuickPhraseTempMode::keyEvent(const KeyEvent &keyEvent) {
@@ -27,3 +27,12 @@ index d30acba..cb033f3 100644
          QuickPhraseAction selectionKeyAction =
              QuickPhraseAction::DigitSelection;
          std::string autoCommit;
+@@ -413,7 +420,7 @@ void QuickPhraseTempMode::updateUI(InputContext *inputContext) {
+         preedit.append(state->buffer_.userInput(), format);
+     }
+     preedit.setCursor(state->prefix_.size() + state->buffer_.cursorByChar());
+-    Text auxUp(_("Quick Phrase: "));
++    Text auxUp;
+     if (!state->typed_) {
+         auxUp.append(state->text_);
+     }
