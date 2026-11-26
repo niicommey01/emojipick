@@ -5,6 +5,7 @@ use crate::insert::{insert, RealSystem};
 use crate::niri::WindowInfo;
 use crate::paths;
 use gtk4::prelude::*;
+use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -130,7 +131,11 @@ pub(crate) fn accept(
         let _ = history.save(history_path);
     }
 
-    window.set_visible(false);
+    if cfg.stay_open {
+        window.set_keyboard_mode(KeyboardMode::None);
+    } else {
+        window.set_visible(false);
+    }
     let app = app.clone();
     let window = window.clone();
     let entry = entry.clone();
@@ -148,7 +153,7 @@ pub(crate) fn accept(
                 .status();
         }
         if cfg.stay_open {
-            window.present();
+            window.set_keyboard_mode(KeyboardMode::Exclusive);
             entry.grab_focus();
         } else {
             app.quit();

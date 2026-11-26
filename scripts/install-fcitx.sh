@@ -15,10 +15,12 @@ if [ -f /usr/share/applications/org.fcitx.Fcitx5.desktop ]; then
 fi
 
 cat > "$HOME/.config/fcitx5/conf/quickphrase.conf" <<'CONF'
-[QuickPhrase]
-TriggerKey=Control+Alt+e
+[TriggerKey]
+0=Control+Alt+e
 CONF
 
 fcitx5-remote -r 2>/dev/null || true
+gdbus call --session --dest org.fcitx.Fcitx5 --object-path /controller \
+    --method org.fcitx.Fcitx.Controller1.ReloadAddonConfig quickphrase >/dev/null 2>&1 || true
 echo "fcitx environment, autostart and Ctrl+Alt+E trigger configured."
 echo "Restart Chromium/Ardia (and log in again for environment.d) to pick it up."

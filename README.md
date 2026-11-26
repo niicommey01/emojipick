@@ -127,6 +127,9 @@ Fcitx's emoji addon supplies the candidates and commits the chosen emoji into
 the field; focus never leaves the app. The same environment is also in niri's
 `environment {}` block for apps spawned after a config reload.
 
+The trigger lives in `[TriggerKey]` as `0=Control+Alt+e`; a `TriggerKey=` line
+under `[QuickPhrase]` is silently ignored by Fcitx.
+
 Chromium under XWayland (Ardia's default) needs `GTK_IM_MODULE=fcitx` and a
 restart to use the GTK input module. Native-Wayland Chromium needs:
 
