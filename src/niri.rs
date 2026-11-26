@@ -9,6 +9,8 @@ pub struct WindowInfo {
     pub app_id: Option<String>,
     #[serde(default)]
     pub title: String,
+    #[serde(default)]
+    pub pid: Option<u32>,
 }
 
 pub fn parse_focused_window(json: &str) -> Option<WindowInfo> {
@@ -46,6 +48,57 @@ pub fn focused_output() -> Option<String> {
     parse_focused_output(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// Chromium and Electron ignore synthetic virtual-keyboard events without
+/// reporting an error, so those apps need the clipboard-paste path. Detect
+/// them from the process rather than an app-id list.
+pub fn is_chromium_like(pid: Option<u32>) -> bool {
+    let Some(pid) = pid else {
+        return false;
+    };
+    let Ok(exe) = std::fs::read_link(format!("/proc/{pid}/exe")) else {
+        return false;
+    };
+    let name = exe
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_lowercase();
+    if matches!(
+        name.as_str(),
+        "chrome"
+            | "chromium"
+            | "electron"
+            | "msedge"
+            | "brave"
+            | "vivaldi"
+            | "opera"
+            | "yandex"
+            | "thorium"
+    ) {
+        return true;
+    }
+
+    // Resolve the executable inside a Flatpak/sandbox root and look for the
+    // Chromium sandbox helper that every Chromium/Electron bundle ships.
+    let root = std::path::PathBuf::from(format!("/proc/{pid}/root"));
+    let host_exe = if exe.is_absolute() {
+        root.join(exe.strip_prefix("/").unwrap_or(&exe))
+    } else {
+        exe
+    };
+    if host_exe
+        .parent()
+        .map(|dir| dir.join("chrome-sandbox").exists())
+        .unwrap_or(false)
+    {
+        return true;
+    }
+
+    std::fs::read_to_string(format!("/proc/{pid}/maps"))
+        .map(|maps| maps.contains("libcef.so") || maps.contains("libelectron"))
+        .unwrap_or(false)
+}
+
 pub fn focus_window_args(id: u64) -> Vec<String> {
     vec![
         "msg".to_string(),
@@ -77,6 +130,7 @@ mod tests {
         let w = parse_focused_window(j).unwrap();
         assert_eq!(w.id, 3);
         assert_eq!(w.app_id.as_deref(), Some("google-chrome"));
+        assert_eq!(w.pid, Some(1));
     }
 
     #[test]
@@ -92,6 +146,12 @@ mod tests {
             parse_focused_output(r#"{"name":"eDP-1"}"#).as_deref(),
             Some("eDP-1")
         );
+    }
+
+    #[test]
+    fn plain_processes_are_not_chromium() {
+        assert!(!is_chromium_like(None));
+        assert!(!is_chromium_like(Some(std::process::id())));
     }
 
     #[test]

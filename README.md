@@ -53,9 +53,11 @@ rm -f ~/.var/app/*/config/fontconfig/conf.d/60-apple-emoji.conf
 fc-cache -f
 ```
 
-Telegram Desktop draws its own emoji images and cannot use the font. Some Qt
-apps render colour fonts poorly; the picker itself is GTK and falls back to
-Noto rather than tofu.
+Ghostty hardcodes Noto Emoji on Linux by design. `make font-ghostty` adds a
+`font-family = Apple Color Emoji` fallback to `~/.config/ghostty/config`
+(backed up; restart Ghostty). Telegram Desktop draws its own emoji images and
+cannot use the font. Some Qt apps render colour fonts poorly; the picker
+itself is GTK and falls back to Noto rather than tofu.
 
 ## niri bindings, blur and shadow
 
@@ -120,10 +122,12 @@ insert = "paste"
 paste_chord = "ctrl_v"   # ctrl_v | ctrl_shift_v
 ```
 
-Defaults already paste in Chrome, Chromium, Brave, Edge, Electron and common
-Electron apps (Slack, Discord, Obsidian, Spotify, Notion, Figma, VS Code) and
-type everywhere else. Terminals use `ctrl_shift_v` on the paste path. Apps
-with their own app-id that is not in that list can be added with `app_rules`.
+The paste decision is made from the focused process, not a browser list:
+a bundle containing `chrome-sandbox` (Chrome, Chromium, Electron, Ardia,
+Slack, Obsidian, VS Code, ...) or an executable/maps identifying Chromium
+uses clipboard-paste; everything else is typed. A short app-id fallback list
+covers sandboxes that hide the process, and `app_rules` always overrides.
+Terminals use `ctrl_shift_v` on the paste path.
 
 History lives in `~/.local/state/emojipick/history.json`. Surface, icons and
 state paths use the XDG variables.
@@ -153,8 +157,9 @@ Run these on the live session, in order:
 1. `fc-match emoji` and the Flatpak check above both report Apple Color Emoji.
 2. `Mod+.` opens a blurred, translucent panel with category icons and
    recents; Esc closes it and `niri validate` passes.
-3. WhatsApp Web in `google-chrome`: pick an emoji → it lands in the message
-   box (paste path), and the plain-text clipboard is restored.
+3. WhatsApp Web in Ardia or `google-chrome`: pick an emoji → it lands in the
+   message box (paste path), and the plain-text clipboard is restored.
+   Ardia is detected as Chromium from its bundle, not from an app-id list.
 4. Ghostty, Zen, a GTK app and a Qt app: the same insertion.
 5. `Ctrl+Alt+E`: type `laugh`, Enter inserts a laughing emoji.
 6. `👨‍👩‍👧‍👦` and `🇳🇬` insert as single graphemes.
@@ -163,7 +168,8 @@ Run these on the live session, in order:
 9. Esc inserts nothing and normal typing is unaffected. (Click-away does not
    dismiss on niri 26.04; use Esc.)
 10. Opening from overview or an empty workspace shows the no-target hint.
-11. In Chrome, an emoji in a text box renders as Apple artwork, not Noto.
+11. In Chrome/Ardia, an emoji in a text box renders as Apple artwork, not
+    Noto; a fresh Ghostty window does too after `make font-ghostty`.
 
 ## Development
 

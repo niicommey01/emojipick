@@ -115,7 +115,7 @@ pub fn insert(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System) -
         Some(window) if window.id == target.id => {}
         _ => bail!("target window is not focused"),
     }
-    match cfg.resolve_mode(target.app_id.as_deref()) {
+    match cfg.resolve_mode_for(target) {
         Resolved::Type => {
             if sys.type_text(text).is_ok() {
                 return Ok(());
@@ -184,6 +184,7 @@ mod tests {
                 id: self.focus_id.unwrap_or(7),
                 app_id: Some("target".to_string()),
                 title: "target".to_string(),
+                pid: None,
             })
         }
 
@@ -241,6 +242,7 @@ mod tests {
             id: 7,
             app_id: Some(app_id.to_string()),
             title: "target".to_string(),
+            pid: None,
         }
     }
 

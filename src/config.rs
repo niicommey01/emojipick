@@ -1,3 +1,4 @@
+use crate::niri::WindowInfo;
 use serde::Deserialize;
 use std::path::Path;
 
@@ -14,6 +15,11 @@ const PASTE_APPS: &[&str] = &[
     "notion",
     "figma",
     "visualstudio.code",
+    "ardia",
+    "vivaldi",
+    "opera",
+    "yandex",
+    "thorium",
 ];
 const TERMINALS: &[&str] = &["ghostty", "kitty", "alacritty", "wezterm", "foot"];
 
@@ -108,14 +114,14 @@ pub fn load(path: &Path) -> Config {
 }
 
 impl Config {
-    pub fn resolve_mode(&self, app_id: Option<&str>) -> Resolved {
+    pub fn resolve_mode_for(&self, window: &WindowInfo) -> Resolved {
         match self.insertion {
             InsertionMode::Type => return Resolved::Type,
             InsertionMode::Paste => return Resolved::Paste,
             InsertionMode::Auto => {}
         }
 
-        let app = app_id.unwrap_or_default().to_lowercase();
+        let app = window.app_id.as_deref().unwrap_or_default().to_lowercase();
         for rule in &self.app_rules {
             if rule.match_.is_empty() || !app.contains(&rule.match_.to_lowercase()) {
                 continue;
@@ -127,7 +133,9 @@ impl Config {
             }
         }
 
-        if PASTE_APPS.iter().any(|name| app.contains(name)) {
+        if crate::niri::is_chromium_like(window.pid)
+            || PASTE_APPS.iter().any(|name| app.contains(name))
+        {
             Resolved::Paste
         } else {
             Resolved::Type
@@ -157,6 +165,15 @@ impl Config {
 mod tests {
     use super::*;
 
+    fn win(app_id: &str) -> WindowInfo {
+        WindowInfo {
+            id: 1,
+            app_id: Some(app_id.to_string()),
+            title: String::new(),
+            pid: None,
+        }
+    }
+
     #[test]
     fn defaults_are_stable() {
         let c = Config::default();
@@ -169,16 +186,17 @@ mod tests {
     #[test]
     fn chrome_pastes_and_ghostty_types() {
         let c = Config::default();
-        assert_eq!(c.resolve_mode(Some("google-chrome")), Resolved::Paste);
+        assert_eq!(c.resolve_mode_for(&win("google-chrome")), Resolved::Paste);
         assert_eq!(
-            c.resolve_mode(Some("com.mitchellh.ghostty")),
+            c.resolve_mode_for(&win("com.mitchellh.ghostty")),
             Resolved::Type
         );
         assert_eq!(
-            c.resolve_mode(Some("md.obsidian.Obsidian")),
+            c.resolve_mode_for(&win("md.obsidian.Obsidian")),
             Resolved::Paste
         );
-        assert_eq!(c.resolve_mode(Some("com.slack.Slack")), Resolved::Paste);
+        assert_eq!(c.resolve_mode_for(&win("com.slack.Slack")), Resolved::Paste);
+        assert_eq!(c.resolve_mode_for(&win("ardia")), Resolved::Paste);
         assert_eq!(
             c.paste_chord(Some("com.mitchellh.ghostty")),
             PasteChord::CtrlShiftV
@@ -195,7 +213,7 @@ match = "chrome"
 insert = "type"
 "#;
         let c: Config = toml::from_str(toml).unwrap();
-        assert_eq!(c.resolve_mode(Some("google-chrome")), Resolved::Type);
+        assert_eq!(c.resolve_mode_for(&win("google-chrome")), Resolved::Type);
     }
 
     #[test]

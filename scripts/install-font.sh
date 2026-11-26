@@ -12,3 +12,4 @@ install -Dm644 "$(dirname "$0")/apple-emoji.conf" "$HOME/.config/fontconfig/conf
 fc-cache -f
 fc-match emoji
 "$(dirname "$0")/font-flatpaks.sh"
+"$(dirname "$0")/font-ghostty.sh"

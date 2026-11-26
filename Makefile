@@ -1,7 +1,7 @@
 PREFIX ?= $(HOME)/.local
 BIN := target/release/emojipick
 
-.PHONY: build test lint data font font-flatpaks install print-binds uninstall
+.PHONY: build test lint data font font-flatpaks font-ghostty install print-binds uninstall
 
 build:
 	cargo build --release
@@ -23,6 +23,9 @@ font:
 
 font-flatpaks:
 	./scripts/font-flatpaks.sh
+
+font-ghostty:
+	./scripts/font-ghostty.sh
 
 install: build
 	install -Dm755 $(BIN) $(PREFIX)/bin/emojipick
