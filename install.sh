@@ -190,6 +190,10 @@ backup_file() {
 
 if [ "$UNINSTALL" = 1 ]; then
     say "Uninstalling emojipick"
+    if [ "$DRY_RUN" = 0 ] && ! confirm "Remove emojipick and its config edits?"; then
+        echo "Cancelled."
+        exit 0
+    fi
     if [ -f "$MANIFEST" ]; then
         while IFS=$'\t' read -r kind one two; do
             [ "$kind" = "file" ] || continue
