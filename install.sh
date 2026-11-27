@@ -165,7 +165,7 @@ if [ -n "${DESKTOP_OVERRIDE:-}" ]; then
 else
     DESKTOP="$(printf '%s' "${XDG_CURRENT_DESKTOP:-}" | tr '[:upper:]' '[:lower:]')"
     if [ -z "$DESKTOP" ]; then
-        case ":$XDG_SESSION_DESKTOP:${SWAYSOCK:+sway}:${HYPRLAND_INSTANCE_SIGNATURE:+hyprland}:${NIRI_SOCKET:+niri}" in
+        case ":${XDG_SESSION_DESKTOP:-}:${SWAYSOCK:+sway}:${HYPRLAND_INSTANCE_SIGNATURE:+hyprland}:${NIRI_SOCKET:+niri}" in
             *gnome*) DESKTOP=gnome ;;
             *kde*|*plasma*) DESKTOP=kde ;;
             *sway*) DESKTOP=sway ;;
@@ -267,6 +267,7 @@ PY
     done
 
     run rm -rf "$DATA_DIR"
+    run rm -rf "$HOME_DIR/.local/lib/emojipick"
     run rm -f "$BIN"
     run rm -f "$CONFIG_HOME/niri/emojipick.kdl"
     run rm -f "$CONFIG_HOME/sway/emojipick.conf"
@@ -444,9 +445,19 @@ elif [ "$PM" = pacman ]; then
         [ "$DESKTOP" = kde ] && packages+=(kdotool)
     fi
 elif [ "$PM" = apt ]; then
-    packages=(libgtk-4-1 libgtk4-layer-shell0 wtype wl-clipboard libglib2.0-bin python3 curl tar patch)
+    packages=(libgtk-4-1 wtype wl-clipboard libglib2.0-bin python3 curl tar patch)
+    if apt-cache show libgtk4-layer-shell0 >/dev/null 2>&1; then
+        packages+=(libgtk4-layer-shell0)
+    fi
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-dev g++ pkg-config patch)
-    [ "$need_build" = 1 ] && packages+=(libgtk-4-dev libgtk4-layer-shell-dev cargo pkg-config g++ build-essential)
+    [ "$need_build" = 1 ] && packages+=(libgtk-4-dev cargo pkg-config g++ build-essential)
+    if [ "$need_build" = 1 ]; then
+        if apt-cache show libgtk4-layer-shell-dev >/dev/null 2>&1; then
+            packages+=(libgtk4-layer-shell-dev)
+        else
+            warn "source builds need gtk4-layer-shell-dev; this distro does not package it"
+        fi
+    fi
 elif [ "$PM" = zypper ]; then
     packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2-tools python3 curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkg-config patch)
@@ -521,6 +532,11 @@ if [ "$DRY_RUN" = 1 ]; then
     info "would copy icons to $DATA_DIR/icons"
 else
     install -Dm755 "$SOURCE_BINARY" "$BIN"
+    if [ -f "$ASSETS_ROOT/prebuilt/libgtk4-layer-shell.so.0" ]; then
+        install -Dm644 "$ASSETS_ROOT/prebuilt/libgtk4-layer-shell.so.0" \
+            "$HOME_DIR/.local/lib/emojipick/libgtk4-layer-shell.so.0"
+        record_file "$HOME_DIR/.local/lib/emojipick/libgtk4-layer-shell.so.0"
+    fi
     install -m644 "$ASSETS_ROOT/assets/icons/"* "$DATA_DIR/icons/"
 fi
 record_file "$BIN"

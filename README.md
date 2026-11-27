@@ -39,13 +39,17 @@ From a checkout:
 ./install.sh
 ```
 
-Published one-liner (host the script anywhere with HTTPS):
+Hosted build:
 
 ```bash
-curl -fsSL https://your-host/emojipick/install.sh | bash
+curl -fsSL https://emojipick.niicommey.me/install.sh | bash
+```
 
-# Users compile it themselves; no prebuilt binary is hosted:
-curl -fsSL https://your-host/emojipick/install.sh | bash -s -- --source-only
+For your own host, replace the URL; the installer is host-agnostic. Users can
+still compile instead of downloading the prebuilt binary:
+
+```bash
+curl -fsSL https://emojipick.niicommey.me/install.sh | bash -s -- --source-only
 ```
 
 The installer detects Fedora/Arch/Ubuntu, installs the runtime packages,
