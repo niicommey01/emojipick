@@ -161,6 +161,11 @@ Other useful overrides:
 Do not use a pastebin, gist or IPFS gateway as the install endpoint; those
 URLs are not stable enough for a system installer.
 
+Version URLs are immutable. Bump `Cargo.toml` before rebuilding and
+republishing; Cloudflare (or any CDN) may keep serving the previous tarball
+under the same `v<version>` path. The installer verifies `SHA256SUMS`, so a
+mismatch fails safely instead of installing the wrong file.
+
 ## Manual build
 
 - Linux, Wayland, GTK 4.12+.
