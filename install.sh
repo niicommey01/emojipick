@@ -386,8 +386,14 @@ packages=()
 if [ "$PM" = dnf ]; then
     packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python3 curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkgconf-pkg-config)
-    [ "$DESKTOP" = kde ] && packages+=(kdotool)
-    [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust pkgconf-pkg-config gcc gcc-c++)
+    if [ "$DESKTOP" = kde ]; then
+        if [ "$DRY_RUN" = 1 ] || dnf list --available kdotool >/dev/null 2>&1; then
+            packages+=(kdotool)
+        else
+            warn "kdotool is not available in the configured Fedora repositories"
+        fi
+    fi
+    [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust pkgconf-pkg-config gcc gcc++)
 elif [ "$PM" = pacman ]; then
     packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 gcc pkgconf patch)
