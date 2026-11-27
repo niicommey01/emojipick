@@ -39,10 +39,13 @@ From a checkout:
 ./install.sh
 ```
 
-Published one-liner (after a release is tagged):
+Published one-liner (host the script anywhere with HTTPS):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/niicommey01/emojipick/master/install.sh | bash
+curl -fsSL https://your-host/emojipick/install.sh | bash
+
+# Users compile it themselves; no prebuilt binary is hosted:
+curl -fsSL https://your-host/emojipick/install.sh | bash -s -- --source-only
 ```
 
 The installer detects Fedora/Arch/Ubuntu, installs the runtime packages,
@@ -59,9 +62,59 @@ Useful flags: `--dry-run`, `--yes`, `--no-fcitx`, `--no-font`,
 `--font-path FILE`, `--no-desktop`, `--desktop niri|sway|hyprland|kde|gnome`,
 `--no-reload`.
 
-The release asset is built on Ubuntu 24.04 so the prebuilt binary runs on
-Fedora 40+, Ubuntu 24.04+, Debian 13+ and Arch. NixOS is not supported by
-this installer (use a flake).
+Build a release locally on Ubuntu 24.04 (or a matching container) with
+`scripts/package-release.sh`; the prebuilt binary then runs on Fedora 40+,
+Ubuntu 24.04+, Debian 13+ and Arch. NixOS is not supported by this installer
+(use a flake).
+
+## Hosting the curl endpoint without GitHub
+
+The curl command needs a stable HTTPS URL for `install.sh`, and either a
+prebuilt tarball or the source archive. You do not need a GitHub account or
+GitHub Actions:
+
+- **Codeberg / GitLab / SourceHut** — free source hosting, raw file URLs,
+  releases and CI. No GitHub.
+- **Cloudflare R2 / Backblaze B2 / Bunny** — cheap static object storage for
+  `install.sh`, the tarball and `SHA256SUMS`; use a custom domain.
+- **Your own VPS + Caddy/nginx** — the only option with no third-party forge
+  account; you still need a domain or free subdomain.
+
+Build the binary on your machine (or a neutral CI) with:
+
+```bash
+scripts/package-release.sh
+```
+
+That writes `dist/emojipick-v<version>-linux-<arch>.tar.gz` and
+`dist/SHA256SUMS`. Upload those plus `install.sh` to the host.
+
+Set the defaults at the top of `install.sh`, or pass them at install time:
+
+```bash
+# Prebuilt tarball plus source fallback:
+curl -fsSL https://your-host/emojipick/install.sh |
+  EMOJIPICK_RELEASE_BASE=https://your-host/emojipick/v0.1.0 \
+  EMOJIPICK_SOURCE_URL=https://your-host/emojipick/emojipick-v0.1.0.tar.gz \
+  bash
+
+# Source-only, users compile it:
+curl -fsSL https://your-host/emojipick/install.sh |
+  EMOJIPICK_SOURCE_URL=https://your-host/emojipick/emojipick-v0.1.0.tar.gz \
+  bash -s -- --source-only
+```
+
+Other useful overrides:
+
+- `EMOJIPICK_FONT_URL` / `EMOJIPICK_FONT_SHA256` — mirror the third-party font
+  on your host instead of using the default GitHub release.
+- `EMOJIPICK_FCITX5_SOURCE_URL` / `FCITX5_SOURCE_BASE` — mirror the Fcitx5
+  source archive used to build the patched module.
+- `EMOJIPICK_SOURCE_SHA256` — pin the source tarball when using
+  `--source-only`.
+
+Do not use a pastebin, gist or IPFS gateway as the install endpoint; those
+URLs are not stable enough for a system installer.
 
 ## Manual build
 

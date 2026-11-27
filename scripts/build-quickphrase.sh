@@ -19,7 +19,8 @@ mkdir -p "$cache"
 
 if [ ! -f "$src/src/modules/quickphrase/quickphrase.cpp" ]; then
     rm -rf "$src" "$cache/fcitx5-$version.tar.gz"
-    tarball="https://github.com/fcitx/fcitx5/archive/refs/tags/$version.tar.gz"
+    source_base="${FCITX5_SOURCE_BASE:-https://github.com/fcitx/fcitx5/archive/refs/tags}"
+    tarball="${FCITX5_SOURCE_URL:-$source_base/$version.tar.gz}"
     if command -v curl >/dev/null 2>&1; then
         curl -fL --progress-bar -o "$cache/fcitx5-$version.tar.gz" "$tarball"
     elif command -v wget >/dev/null 2>&1; then

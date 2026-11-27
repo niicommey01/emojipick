@@ -6,15 +6,24 @@ set -euo pipefail
 # Local use:
 #   ./install.sh
 #
-# Published use:
-#   curl -fsSL https://raw.githubusercontent.com/niicommey01/emojipick/master/install.sh | bash
+# Published use (host the script anywhere with HTTPS):
+#   curl -fsSL https://your-host/emojipick/install.sh | bash
 #
 # The script installs the binary, desktop hotkeys, Fcitx inline support and
 # (optionally) the third-party Apple Color Emoji font. It never edits a config
 # without a backup and it can remove what it installed with --uninstall.
 
+# Change these three defaults when you publish from a non-GitHub host.
 REPO="${EMOJIPICK_REPO:-niicommey01/emojipick}"
 VERSION="${EMOJIPICK_VERSION:-0.1.0}"
+RELEASE_BASE="${EMOJIPICK_RELEASE_BASE:-https://github.com/$REPO/releases/download/v$VERSION}"
+SOURCE_URL="${EMOJIPICK_SOURCE_URL:-https://github.com/$REPO/archive/refs/tags/v$VERSION.tar.gz}"
+SOURCE_ONLY="${EMOJIPICK_SOURCE_ONLY:-0}"
+case "$SOURCE_ONLY" in
+    1|yes|true) SOURCE_ONLY=1 ;;
+    *) SOURCE_ONLY=0 ;;
+esac
+
 ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64) ARCH=x86_64 ;;
@@ -82,6 +91,7 @@ usage: install.sh [options]
   --dry-run            print actions, change nothing
   --yes                accept the defaults without prompting
   --source DIR         use a local emojipick source tree
+  --source-only        download the source and build; do not use a prebuilt binary
   --from-source        build the binary from source
   --no-deps            do not install distribution packages
   --no-fcitx           skip Fcitx inline setup
@@ -102,6 +112,7 @@ while [ $# -gt 0 ]; do
         --dry-run) DRY_RUN=1 ;;
         --yes|-y) ASSUME_YES=1 ;;
         --source) shift; SOURCE_DIR="${1:-}"; [ -n "$SOURCE_DIR" ] || die "--source needs a directory" ;;
+        --source-only) SOURCE_ONLY=1; FROM_SOURCE=1 ;;
         --from-source) FROM_SOURCE=1 ;;
         --no-deps) DO_DEPS=0 ;;
         --no-fcitx) DO_FCITX=no ;;
@@ -119,6 +130,10 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [ "$SOURCE_ONLY" = 1 ]; then
+    FROM_SOURCE=1
+fi
 
 HOME_DIR="${HOME:?HOME is not set}"
 BIN_DIR="$HOME_DIR/.local/bin"
@@ -313,25 +328,37 @@ fi
 
 if [ -z "$ASSETS_ROOT" ]; then
     TMP_DIR="$(mktemp -d)"
-    say "Downloading emojipick $VERSION"
-    asset="emojipick-v$VERSION-linux-$ARCH.tar.gz"
-    base="https://github.com/$REPO/releases/download/v$VERSION"
-    url="$base/$asset"
-    if [ "$DRY_RUN" = 1 ]; then
-        info "would download $url"
-    elif ! fetch "$url" "$TMP_DIR/$asset"; then
-        warn "release asset not found; falling back to the source archive"
-        asset="emojipick-$VERSION.tar.gz"
-        if ! fetch "https://github.com/$REPO/archive/refs/tags/v$VERSION.tar.gz" \
-            "$TMP_DIR/$asset"; then
-            die "could not download emojipick $VERSION"
+    if [ "$SOURCE_ONLY" = 1 ]; then
+        say "Downloading source"
+        asset="emojipick-$VERSION-source.tar.gz"
+        url="$SOURCE_URL"
+        if [ "$DRY_RUN" = 1 ]; then
+            info "would download $url"
+        elif ! fetch "$url" "$TMP_DIR/$asset"; then
+            die "could not download source from $url"
+        elif [ -n "${EMOJIPICK_SOURCE_SHA256:-}" ]; then
+            echo "$EMOJIPICK_SOURCE_SHA256  $TMP_DIR/$asset" | sha256sum -c - >/dev/null ||
+                die "source checksum verification failed"
         fi
     else
-        if fetch "$base/SHA256SUMS" "$TMP_DIR/SHA256SUMS" 2>/dev/null; then
-            (cd "$TMP_DIR" && sha256sum -c SHA256SUMS --ignore-missing >/dev/null) ||
-                die "checksum verification failed"
+        say "Downloading emojipick $VERSION"
+        asset="emojipick-v$VERSION-linux-$ARCH.tar.gz"
+        url="$RELEASE_BASE/$asset"
+        if [ "$DRY_RUN" = 1 ]; then
+            info "would download $url"
+        elif ! fetch "$url" "$TMP_DIR/$asset"; then
+            warn "release asset not found; falling back to the source archive"
+            asset="emojipick-$VERSION.tar.gz"
+            if ! fetch "$SOURCE_URL" "$TMP_DIR/$asset"; then
+                die "could not download emojipick $VERSION from $SOURCE_URL"
+            fi
         else
-            warn "SHA256SUMS not found; continuing without a checksum"
+            if fetch "$RELEASE_BASE/SHA256SUMS" "$TMP_DIR/SHA256SUMS" 2>/dev/null; then
+                (cd "$TMP_DIR" && sha256sum -c SHA256SUMS --ignore-missing >/dev/null) ||
+                    die "checksum verification failed"
+            else
+                warn "SHA256SUMS not found; continuing without a checksum"
+            fi
         fi
     fi
     if [ "$DRY_RUN" = 0 ]; then
@@ -397,7 +424,7 @@ if [ "$PM" = dnf ]; then
             warn "kdotool is not available in the configured Fedora repositories"
         fi
     fi
-    [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust pkgconf-pkg-config gcc gcc++)
+    [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust pkgconf-pkg-config gcc gcc-c++)
 elif [ "$PM" = pacman ]; then
     packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 gcc pkgconf patch)
@@ -415,6 +442,10 @@ elif [ "$PM" = zypper ]; then
     packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2-tools python3 curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkg-config patch)
     [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust)
+fi
+
+if [ ${#packages[@]} -gt 0 ]; then
+    mapfile -t packages < <(printf '%s\n' "${packages[@]}" | awk '!seen[$0]++')
 fi
 
 if [ "$DO_DEPS" = 0 ]; then

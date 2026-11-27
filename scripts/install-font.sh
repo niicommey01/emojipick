@@ -9,8 +9,8 @@ font_dir="$data_home/fonts"
 font="$font_dir/AppleColorEmoji.ttf"
 conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
 tag="macos-26-20260722-484daf4e"
-url="https://github.com/samuelngs/apple-emoji-ttf/releases/download/$tag/AppleColorEmoji-Linux.ttf"
-sha256="e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f"
+url="${EMOJIPICK_FONT_URL:-https://github.com/samuelngs/apple-emoji-ttf/releases/download/$tag/AppleColorEmoji-Linux.ttf}"
+sha256="${EMOJIPICK_FONT_SHA256:-e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f}"
 
 mkdir -p "$font_dir" "$conf_dir"
 
@@ -34,7 +34,9 @@ elif [ ! -s "$font" ] || [ "${EMOJIPICK_FONT_FORCE:-0}" = "1" ]; then
         echo "curl or wget is required to download the font" >&2
         exit 1
     fi
-    echo "$sha256  $tmp" | sha256sum -c - >/dev/null
+    if [ -n "$sha256" ]; then
+        echo "$sha256  $tmp" | sha256sum -c - >/dev/null
+    fi
     mv "$tmp" "$font"
 fi
 
