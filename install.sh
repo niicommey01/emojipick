@@ -515,7 +515,7 @@ fi
 # ------------------------------------------------------------------ font ----
 
 if [ "$DO_FONT" != no ]; then
-    if [ -z "$FONT_FILE" ] && ! fc-match emoji 2>/dev/null | grep -qi "Apple Color Emoji"; then
+    if [ -z "$FONT_FILE" ] && ! fc-list 2>/dev/null | grep -qi "Apple Color Emoji"; then
         confirm "Download the third-party Apple Color Emoji font (116 MB)?" || DO_FONT=no
     fi
 fi
@@ -523,6 +523,8 @@ fi
 if [ "$DO_FONT" != no ]; then
     say "Apple Color Emoji"
     font_env=()
+    had_font=0
+    [ -s "$DATA_HOME/fonts/AppleColorEmoji.ttf" ] && had_font=1
     [ -n "$FONT_FILE" ] && font_env+=(EMOJIPICK_FONT_FILE="$FONT_FILE")
     if [ "$DRY_RUN" = 1 ]; then
         info "would install the third-party Apple Color Emoji font"
@@ -533,6 +535,9 @@ if [ "$DO_FONT" != no ]; then
         fi
     fi
     record_file "$CONFIG_HOME/fontconfig/conf.d/60-apple-color-emoji.conf"
+    if [ "$had_font" = 0 ] && [ -s "$DATA_HOME/fonts/AppleColorEmoji.ttf" ]; then
+        record_file "$DATA_HOME/fonts/AppleColorEmoji.ttf"
+    fi
 fi
 
 # --------------------------------------------------------------- desktop ----

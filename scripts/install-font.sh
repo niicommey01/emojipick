@@ -15,7 +15,7 @@ sha256="e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f"
 mkdir -p "$font_dir" "$conf_dir"
 
 have_system_font=0
-if fc-match emoji 2>/dev/null | grep -qi "Apple Color Emoji"; then
+if fc-list 2>/dev/null | grep -qi "Apple Color Emoji"; then
     have_system_font=1
 fi
 
