@@ -240,6 +240,9 @@ PY
 
     run rm -rf "$DATA_DIR"
     run rm -f "$BIN"
+    run rm -f "$CONFIG_HOME/niri/emojipick.kdl"
+    run rm -f "$CONFIG_HOME/sway/emojipick.conf"
+    run rm -f "$CONFIG_HOME/hypr/emojipick.conf"
     run rm -f "$CONFIG_HOME/fontconfig/conf.d/60-apple-color-emoji.conf"
     if [ "$DRY_RUN" = 0 ] && command -v gnome-extensions >/dev/null 2>&1; then
         gnome-extensions disable emojipick@nii01 >/dev/null 2>&1 || true
