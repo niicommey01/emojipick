@@ -1,0 +1,46 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libgtk4-layer-shell-dev
+      - name: Test
+        run: |
+          cargo test
+          python3 -m unittest discover -s tools -p 'test_*.py'
+          bash -n install.sh
+          for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Build
+        run: cargo build --release
+      - name: Package release asset
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          name="emojipick-v${version}"
+          mkdir -p "dist/${name}"
+          tar --exclude=.git --exclude=target --exclude=dist -cf - . |
+            tar -C "dist/${name}" -xf -
+          mkdir -p "dist/${name}/prebuilt"
+          cp target/release/emojipick "dist/${name}/prebuilt/emojipick"
+          strip "dist/${name}/prebuilt/emojipick"
+          tar -C dist -czf "dist/${name}-linux-x86_64.tar.gz" "${name}"
+          (cd dist && sha256sum "${name}-linux-x86_64.tar.gz" > SHA256SUMS)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/emojipick-v*-linux-x86_64.tar.gz
+            dist/SHA256SUMS

@@ -1,15 +1,62 @@
 #!/usr/bin/env bash
 set -euo pipefail
-repo=samuelngs/apple-emoji-ttf
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/emojipick"
-mkdir -p "$cache"
-url=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" \
-  | python3 -c 'import json,sys; print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(".rpm")))')
-rpm="$cache/fonts-apple-color-emoji.rpm"
-[ -s "$rpm" ] || curl -fL --progress-bar -o "$rpm" "$url"
-sudo dnf install -y "$rpm"
-install -Dm644 "$(dirname "$0")/apple-emoji.conf" "$HOME/.config/fontconfig/conf.d/60-apple-color-emoji.conf"
-fc-cache -f
-fc-match emoji
-"$(dirname "$0")/font-flatpaks.sh"
-"$(dirname "$0")/font-ghostty.sh"
+# Install the third-party Apple Color Emoji TTF for the current user.
+# No sudo: the font lives in ~/.local/share/fonts and is picked up by
+# fontconfig; Flatpak apps get their own preference file.
+assets="${EMOJIPICK_ASSETS:-$(cd "$(dirname "$0")/.." && pwd)}"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+font_dir="$data_home/fonts"
+font="$font_dir/AppleColorEmoji.ttf"
+conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
+tag="macos-26-20260722-484daf4e"
+url="https://github.com/samuelngs/apple-emoji-ttf/releases/download/$tag/AppleColorEmoji-Linux.ttf"
+sha256="e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f"
+
+mkdir -p "$font_dir" "$conf_dir"
+
+have_system_font=0
+if fc-match emoji 2>/dev/null | grep -qi "Apple Color Emoji"; then
+    have_system_font=1
+fi
+
+if [ -n "${EMOJIPICK_FONT_FILE:-}" ]; then
+    install -m644 "$EMOJIPICK_FONT_FILE" "$font"
+elif [ "$have_system_font" = 1 ] && [ "${EMOJIPICK_FONT_FORCE:-0}" != "1" ]; then
+    echo "Apple Color Emoji is already installed; keeping the existing font."
+elif [ ! -s "$font" ] || [ "${EMOJIPICK_FONT_FORCE:-0}" = "1" ]; then
+    tmp="$font.tmp"
+    echo "Downloading Apple Color Emoji (116 MB, third-party build)..."
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --progress-bar -o "$tmp" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q --show-progress -O "$tmp" "$url"
+    else
+        echo "curl or wget is required to download the font" >&2
+        exit 1
+    fi
+    echo "$sha256  $tmp" | sha256sum -c - >/dev/null
+    mv "$tmp" "$font"
+fi
+
+if [ "$have_system_font" = 0 ] && [ ! -s "$font" ]; then
+    echo "font file is missing: $font" >&2
+    exit 1
+fi
+
+install -m644 "$assets/scripts/apple-emoji.conf" \
+    "$conf_dir/60-apple-color-emoji.conf"
+fc-cache -f >/dev/null 2>&1 || true
+
+if [ "${EMOJIPICK_NO_FLATPAK:-0}" != "1" ]; then
+    "$assets/scripts/font-flatpaks.sh"
+fi
+if [ "${EMOJIPICK_NO_GHOSTTY:-0}" != "1" ]; then
+    "$assets/scripts/font-ghostty.sh" || true
+fi
+
+if [ -s "$font" ]; then
+    echo "Apple Color Emoji installed at $font"
+else
+    echo "Using the existing system Apple Color Emoji font"
+fi
+fc-match emoji || true

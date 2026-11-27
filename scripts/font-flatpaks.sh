@@ -10,6 +10,7 @@ payload='<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
   <dir>/run/host/fonts/truetype/apple-color-emoji</dir>
+  <dir>/run/host/user-fonts</dir>
   <alias binding="same">
     <family>emoji</family>
     <prefer><family>Apple Color Emoji</family></prefer>

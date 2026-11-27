@@ -31,7 +31,39 @@ Inline Fcitx5 works on any of these desktops once Fcitx5 is your input method.
 On stock GNOME/IBus, inline needs Fcitx5 installed and selected; the grid
 works without it.
 
-## Requirements
+## Install
+
+From a checkout:
+
+```bash
+./install.sh
+```
+
+Published one-liner (after a release is tagged):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/niicommey01/emojipick/master/install.sh | bash
+```
+
+The installer detects Fedora/Arch/Ubuntu, installs the runtime packages,
+installs the binary and icons in `~/.local`, wires the desktop hotkey,
+configures Fcitx inline search and (optionally) downloads the third-party
+Apple Color Emoji font. It backs up every config it touches and can be
+removed with:
+
+```bash
+./install.sh --uninstall
+```
+
+Useful flags: `--dry-run`, `--yes`, `--no-fcitx`, `--no-font`,
+`--font-path FILE`, `--no-desktop`, `--desktop niri|sway|hyprland|kde|gnome`,
+`--no-reload`.
+
+The release asset is built on Ubuntu 24.04 so the prebuilt binary runs on
+Fedora 40+, Ubuntu 24.04+, Debian 13+ and Arch. NixOS is not supported by
+this installer (use a flake).
+
+## Manual build
 
 - Linux, Wayland, GTK 4.12+.
 - Build: `gtk4-devel`, `gtk4-layer-shell-devel`.
@@ -39,24 +71,24 @@ works without it.
   extension on GNOME.
 
 ```bash
-sudo dnf install -y gtk4-devel gtk4-layer-shell-devel wtype wl-clipboard
+make build
 make install          # binary + icon set in ~/.local
-make font             # Apple Color Emoji, host and Flatpak
 ```
 
 ## Apple emoji as the default emoji font
 
-`make font` downloads the Fedora RPM from
-[samuelngs/apple-emoji-ttf](https://github.com/samuelngs/apple-emoji-ttf),
-installs it, and writes
+`make font` downloads the third-party
+[samuelngs/apple-emoji-ttf](https://github.com/samuelngs/apple-emoji-ttf)
+Linux TTF, installs it in `~/.local/share/fonts`, and writes
 `~/.config/fontconfig/conf.d/60-apple-color-emoji.conf`. The preference is
 scoped to the emoji family, the `Noto Color Emoji` alias and the `und-zsye`
-emoji fallback, so ordinary text and symbols are not recoloured.
+emoji fallback, so ordinary text and symbols are not recoloured. No sudo is
+needed.
 
 It also runs `make font-flatpaks`, which writes the same preference into each
 installed Flatpak app's own fontconfig, because sandboxes do not read
-`~/.config/fontconfig`. The font itself is already visible to them at
-`/run/host/fonts/truetype/apple-color-emoji`.
+`~/.config/fontconfig`. The font is visible to Flatpak at
+`/run/host/user-fonts` (or `/run/host/fonts` if installed system-wide).
 
 Verify:
 
@@ -68,7 +100,7 @@ flatpak run --command=sh app.zen_browser.zen -c 'fc-match emoji'
 Undo:
 
 ```bash
-sudo dnf remove fonts-apple-color-emoji
+rm ~/.local/share/fonts/AppleColorEmoji.ttf
 rm ~/.config/fontconfig/conf.d/60-apple-color-emoji.conf
 rm -f ~/.var/app/*/config/fontconfig/conf.d/60-apple-emoji.conf
 fc-cache -f

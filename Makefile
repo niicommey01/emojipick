@@ -9,6 +9,8 @@ build:
 test:
 	cargo test
 	python3 -m unittest discover -s tools -p 'test_*.py'
+	bash -n install.sh
+	@for script in scripts/*.sh; do bash -n "$$script" || exit 1; done
 	@if command -v niri >/dev/null 2>&1; then niri validate -c niri/emojipick.kdl; fi
 
 lint:
