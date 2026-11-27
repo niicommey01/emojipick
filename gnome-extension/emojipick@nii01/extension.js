@@ -76,8 +76,8 @@ export default class EmojipickExtension extends Extension {
     }
 
     ActivateWindow(id) {
-        const window = global.get_window_actors()
-            .map(actor => actor.meta_window)
+        const window = global.display
+            .get_tab_list(Meta.TabList.NORMAL_ALL, null)
             .find(candidate => candidate.get_id() === id);
         if (!window)
             return false;
