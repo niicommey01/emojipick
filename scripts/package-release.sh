@@ -26,6 +26,16 @@ cp target/release/emojipick "dist/${name}/prebuilt/emojipick"
 command -v strip >/dev/null 2>&1 && strip "dist/${name}/prebuilt/emojipick" || true
 
 tar -C dist -czf "$out" "$name"
-(cd dist && sha256sum "$(basename "$out")" > SHA256SUMS)
+
+source_name="emojipick-v${version}-source"
+source_out="dist/${source_name}.tar.gz"
+rm -rf "dist/${source_name}" "$source_out"
+mkdir -p "dist/${source_name}"
+tar --exclude=.git --exclude=target --exclude=dist -cf - . |
+    tar -C "dist/${source_name}" -xf -
+tar -C dist -czf "$source_out" "$source_name"
+
+(cd dist && sha256sum "$(basename "$out")" "$(basename "$source_out")" > SHA256SUMS)
 echo "built $out"
+echo "built $source_out"
 echo "built dist/SHA256SUMS"

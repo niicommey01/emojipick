@@ -86,23 +86,64 @@ Build the binary on your machine (or a neutral CI) with:
 scripts/package-release.sh
 ```
 
-That writes `dist/emojipick-v<version>-linux-<arch>.tar.gz` and
+That writes `dist/emojipick-v<version>-linux-<arch>.tar.gz`, a
+`dist/emojipick-v<version>-source.tar.gz` for users who compile, and
 `dist/SHA256SUMS`. Upload those plus `install.sh` to the host.
 
-Set the defaults at the top of `install.sh`, or pass them at install time:
+Set `BASE_URL` at the top of `install.sh` before uploading it, or pass it at
+install time:
 
 ```bash
-# Prebuilt tarball plus source fallback:
+# Prebuilt tarball:
 curl -fsSL https://your-host/emojipick/install.sh |
-  EMOJIPICK_RELEASE_BASE=https://your-host/emojipick/v0.1.0 \
-  EMOJIPICK_SOURCE_URL=https://your-host/emojipick/emojipick-v0.1.0.tar.gz \
+  EMOJIPICK_BASE_URL=https://your-host/emojipick \
   bash
 
 # Source-only, users compile it:
 curl -fsSL https://your-host/emojipick/install.sh |
-  EMOJIPICK_SOURCE_URL=https://your-host/emojipick/emojipick-v0.1.0.tar.gz \
+  EMOJIPICK_BASE_URL=https://your-host/emojipick \
   bash -s -- --source-only
 ```
+
+`EMOJIPICK_BASE_URL` is expected to contain:
+
+```text
+install.sh
+v<version>/emojipick-v<version>-linux-<arch>.tar.gz
+v<version>/emojipick-v<version>-source.tar.gz
+v<version>/SHA256SUMS
+```
+
+### VPS + Caddy
+
+Point the DNS A/AAAA record at the VPS, open ports 80/443, and serve a
+directory with Caddy:
+
+```caddyfile
+emojipick.example.com {
+    root * /srv/emojipick
+    file_server
+    encode gzip
+}
+```
+
+Then publish from the checkout:
+
+```bash
+# Fast installs: upload the prebuilt binary and source fallback.
+scripts/publish-vps.sh you@vps.example.com https://emojipick.example.com /srv/emojipick
+
+# Users compile on their machine; no binary downloads.
+scripts/publish-vps.sh --source-only you@vps.example.com https://emojipick.example.com /srv/emojipick
+```
+
+The script builds the release, writes an `install.sh` with `BASE_URL` (and,
+with `--source-only`, `SOURCE_ONLY=1`) baked in, uploads it with the tarballs
+and checksum, and prints the user-facing one-liner. Caddy obtains the
+certificate automatically. Make sure the Caddy user can read
+`/srv/emojipick` (for example `sudo chown -R caddy:caddy /srv/emojipick`).
+For nginx, use the same directory as `root` and a normal
+`location / { try_files $uri =404; }`.
 
 Other useful overrides:
 

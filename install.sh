@@ -13,22 +13,31 @@ set -euo pipefail
 # (optionally) the third-party Apple Color Emoji font. It never edits a config
 # without a backup and it can remove what it installed with --uninstall.
 
-# Change these three defaults when you publish from a non-GitHub host.
+# Change these defaults when you publish from a non-GitHub host. Setting
+# BASE_URL is enough for a VPS/static host: install.sh, the tarball and
+# SHA256SUMS are expected under https://<host>/v<version>/.
 REPO="${EMOJIPICK_REPO:-niicommey01/emojipick}"
 VERSION="${EMOJIPICK_VERSION:-0.1.0}"
-RELEASE_BASE="${EMOJIPICK_RELEASE_BASE:-https://github.com/$REPO/releases/download/v$VERSION}"
-SOURCE_URL="${EMOJIPICK_SOURCE_URL:-https://github.com/$REPO/archive/refs/tags/v$VERSION.tar.gz}"
-SOURCE_ONLY="${EMOJIPICK_SOURCE_ONLY:-0}"
-case "$SOURCE_ONLY" in
-    1|yes|true) SOURCE_ONLY=1 ;;
-    *) SOURCE_ONLY=0 ;;
-esac
-
 ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64) ARCH=x86_64 ;;
     aarch64|arm64) ARCH=aarch64 ;;
     *) echo "unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
+
+BASE_URL="${EMOJIPICK_BASE_URL:-}"
+if [ -n "$BASE_URL" ]; then
+    RELEASE_BASE="${EMOJIPICK_RELEASE_BASE:-$BASE_URL/v$VERSION}"
+    SOURCE_URL="${EMOJIPICK_SOURCE_URL:-$BASE_URL/v$VERSION/emojipick-v$VERSION-source.tar.gz}"
+else
+    RELEASE_BASE="${EMOJIPICK_RELEASE_BASE:-https://github.com/$REPO/releases/download/v$VERSION}"
+    SOURCE_URL="${EMOJIPICK_SOURCE_URL:-https://github.com/$REPO/archive/refs/tags/v$VERSION.tar.gz}"
+fi
+
+SOURCE_ONLY="${EMOJIPICK_SOURCE_ONLY:-0}"
+case "$SOURCE_ONLY" in
+    1|yes|true) SOURCE_ONLY=1 ;;
+    *) SOURCE_ONLY=0 ;;
 esac
 
 DRY_RUN=0
