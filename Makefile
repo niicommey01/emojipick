@@ -1,7 +1,7 @@
 PREFIX ?= $(HOME)/.local
 BIN := target/release/emojipick
 
-.PHONY: build test lint data font font-flatpaks font-ghostty fcitx install print-binds uninstall
+.PHONY: build test lint data font font-flatpaks font-ghostty fcitx gnome-extension install print-binds uninstall
 
 build:
 	cargo build --release
@@ -31,6 +31,14 @@ font-ghostty:
 fcitx:
 	./scripts/install-fcitx.sh
 
+gnome-extension:
+	install -d $(PREFIX)/share/gnome-shell/extensions/emojipick@nii01/schemas
+	install -m644 gnome-extension/emojipick@nii01/metadata.json $(PREFIX)/share/gnome-shell/extensions/emojipick@nii01/
+	install -m644 gnome-extension/emojipick@nii01/extension.js $(PREFIX)/share/gnome-shell/extensions/emojipick@nii01/
+	install -m644 gnome-extension/emojipick@nii01/schemas/*.xml $(PREFIX)/share/gnome-shell/extensions/emojipick@nii01/schemas/
+	glib-compile-schemas $(PREFIX)/share/gnome-shell/extensions/emojipick@nii01/schemas
+	@echo "Run: gnome-extensions enable emojipick@nii01"
+
 install: build
 	install -Dm755 $(BIN) $(PREFIX)/bin/emojipick
 	install -d $(PREFIX)/share/emojipick/icons
@@ -42,3 +50,4 @@ print-binds:
 uninstall:
 	rm -f $(PREFIX)/bin/emojipick
 	rm -rf $(PREFIX)/share/emojipick
+	rm -rf $(PREFIX)/share/gnome-shell/extensions/emojipick@nii01

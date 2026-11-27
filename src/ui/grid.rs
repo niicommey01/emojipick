@@ -1,8 +1,8 @@
 use super::model;
+use crate::backend::{WindowBackend, WindowInfo};
 use crate::config::Config;
 use crate::data::Dataset;
 use crate::history::History;
-use crate::niri::WindowInfo;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -18,10 +18,10 @@ pub fn build(
     cfg: Rc<Config>,
     history: Rc<RefCell<History>>,
     history_path: PathBuf,
+    backend: Rc<dyn WindowBackend>,
     target: Option<WindowInfo>,
-    monitor: Option<&gtk4::gdk::Monitor>,
 ) -> gtk4::Window {
-    let window = super::window::overlay(app, 460, 620, monitor);
+    let (window, kind) = super::window::overlay(app, 460, 620);
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
     root.add_css_class("panel");
     window.set_child(Some(&root));
@@ -67,6 +67,7 @@ pub fn build(
         let history = history.clone();
         let history_path = history_path.clone();
         let target = target.clone();
+        let backend = backend.clone();
         let app = app.clone();
         let window = window.clone();
         let entry = entry.clone();
@@ -98,6 +99,7 @@ pub fn build(
                 let app = app.clone();
                 let window = window.clone();
                 let target = target.clone();
+                let backend = backend.clone();
                 let history = history.clone();
                 let history_path = history_path.clone();
                 let cfg = cfg.clone();
@@ -107,6 +109,8 @@ pub fn build(
                     super::accept(
                         &app,
                         &window,
+                        kind,
+                        &backend,
                         &target,
                         &history,
                         &history_path,
@@ -186,6 +190,7 @@ pub fn build(
         let app = app.clone();
         let window = window.clone();
         let target = target.clone();
+        let backend = backend.clone();
         let history = history.clone();
         let history_path = history_path.clone();
         let cfg = cfg.clone();
@@ -198,6 +203,8 @@ pub fn build(
                 super::accept(
                     &app,
                     &window,
+                    kind,
+                    &backend,
                     &target,
                     &history,
                     &history_path,

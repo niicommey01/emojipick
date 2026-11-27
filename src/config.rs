@@ -1,4 +1,4 @@
-use crate::niri::WindowInfo;
+use crate::backend::WindowInfo;
 use serde::Deserialize;
 use std::path::Path;
 
@@ -135,7 +135,7 @@ impl Config {
             }
         }
 
-        if crate::niri::is_chromium_like(window.pid)
+        if crate::backend::is_chromium_like(window.pid)
             || PASTE_APPS.iter().any(|name| app.contains(name))
         {
             Resolved::Paste
@@ -169,7 +169,7 @@ mod tests {
 
     fn win(app_id: &str) -> WindowInfo {
         WindowInfo {
-            id: 1,
+            id: "1".to_string(),
             app_id: Some(app_id.to_string()),
             title: String::new(),
             pid: None,

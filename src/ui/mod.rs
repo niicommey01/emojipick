@@ -1,11 +1,10 @@
+use crate::backend::{self, WindowBackend, WindowInfo};
 use crate::config::Config;
 
 use crate::history::History;
 use crate::insert::{insert, RealSystem};
-use crate::niri::WindowInfo;
 use crate::paths;
 use gtk4::prelude::*;
-use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -29,8 +28,8 @@ pub fn run(mode: Mode) -> std::process::ExitCode {
     let cfg = Rc::new(crate::config::load(&config_path));
     let history = Rc::new(RefCell::new(History::load(&state_path, cfg.history_limit)));
     let dataset = Rc::new(crate::data::load());
-    let target = crate::niri::focused_window();
-    let output = crate::niri::focused_output();
+    let backend: Rc<dyn WindowBackend> = Rc::from(backend::detect());
+    let target = backend.focused_window();
 
     let app = gtk4::Application::builder()
         .application_id("dev.nii01.Emojipick")
@@ -40,7 +39,6 @@ pub fn run(mode: Mode) -> std::process::ExitCode {
     app.connect_activate(move |app| {
         install_css(&cfg);
         install_icons();
-        let monitor = find_monitor(output.as_deref());
         let window = match mode {
             Mode::Grid => grid::build(
                 app,
@@ -48,8 +46,8 @@ pub fn run(mode: Mode) -> std::process::ExitCode {
                 cfg.clone(),
                 history.clone(),
                 state_path.clone(),
+                backend.clone(),
                 target.clone(),
-                monitor.as_ref(),
             ),
             Mode::Quick => quick::build(
                 app,
@@ -57,8 +55,8 @@ pub fn run(mode: Mode) -> std::process::ExitCode {
                 cfg.clone(),
                 history.clone(),
                 state_path.clone(),
+                backend.clone(),
                 target.clone(),
-                monitor.as_ref(),
             ),
         };
         window.present();
@@ -92,28 +90,12 @@ fn install_icons() {
     }
 }
 
-fn find_monitor(name: Option<&str>) -> Option<gtk4::gdk::Monitor> {
-    let name = name?;
-    let display = gtk4::gdk::Display::default()?;
-    let monitors = display.monitors();
-    for index in 0..monitors.n_items() {
-        let Some(object) = monitors.item(index) else {
-            continue;
-        };
-        let Ok(monitor) = object.downcast::<gtk4::gdk::Monitor>() else {
-            continue;
-        };
-        if monitor.connector().as_deref() == Some(name) {
-            return Some(monitor);
-        }
-    }
-    None
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn accept(
     app: &gtk4::Application,
     window: &gtk4::Window,
+    kind: window::SurfaceKind,
+    backend: &Rc<dyn WindowBackend>,
     target: &Option<WindowInfo>,
     history: &Rc<RefCell<History>>,
     history_path: &Path,
@@ -132,7 +114,7 @@ pub(crate) fn accept(
     }
 
     if cfg.stay_open {
-        window.set_keyboard_mode(KeyboardMode::None);
+        window::begin_insert(kind, window);
     } else {
         window.set_visible(false);
     }
@@ -140,9 +122,13 @@ pub(crate) fn accept(
     let window = window.clone();
     let entry = entry.clone();
     let cfg = cfg.clone();
+    let backend = backend.clone();
     let ch = ch.to_string();
     gtk4::glib::timeout_add_local_once(Duration::from_millis(90), move || {
-        if let Err(err) = insert(&ch, &target, &cfg, &RealSystem) {
+        let system = RealSystem {
+            backend: backend.clone(),
+        };
+        if let Err(err) = insert(&ch, &target, &cfg, &system) {
             eprintln!("emojipick: {err}");
             let _ = std::process::Command::new("notify-send")
                 .args([
@@ -153,7 +139,7 @@ pub(crate) fn accept(
                 .status();
         }
         if cfg.stay_open {
-            window.set_keyboard_mode(KeyboardMode::Exclusive);
+            window::end_insert(kind, &window);
             entry.grab_focus();
         } else {
             app.quit();

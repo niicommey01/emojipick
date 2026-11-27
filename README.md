@@ -1,7 +1,7 @@
 # emojipick
 
-A macOS-Spotlight-style emoji picker for niri, using Apple Color Emoji
-everywhere.
+A macOS-Spotlight-style emoji picker for Wayland desktops, using Apple Color
+Emoji everywhere.
 
 - `Mod+.` — grid: category icons, search, recents, keyboard and mouse.
 - `Ctrl+Alt+E` — inline emoji search through Fcitx5 Quick Phrase (types into
@@ -9,16 +9,34 @@ everywhere.
 - `Ctrl+Alt+Shift+E` — the overlay quick search, kept as a fallback for apps
   that do not route input to Fcitx.
 
-The panel is translucent with niri's Gaussian backdrop blur. Selections are
-typed into the focused app with `wtype`; Chromium/Electron apps use
-clipboard-paste because they can ignore synthetic key events. No daemon runs
-in the background.
+The grid runs on niri, Sway, Hyprland, KDE Plasma 6 and GNOME 45+. It uses a
+layer-shell overlay where the compositor supports it, and a normal window on
+GNOME. Selections are typed into the focused app with `wtype`;
+Chromium/Electron apps use clipboard-paste because they can ignore synthetic
+key events. No daemon runs in the background.
+
+## Desktop support
+
+Wayland only.
+
+| Desktop | Overlay | Target/focus | Blur | Setup |
+|---|---|---|---|---|
+| niri | layer-shell | niri IPC | native layer-rule | `niri/emojipick.kdl` |
+| Sway | layer-shell | `swaymsg` | none (SwayFX only) | `desktop/sway.conf` |
+| Hyprland | layer-shell | `hyprctl` | native `layerrule` | `desktop/hyprland.conf` |
+| KDE Plasma 6 | layer-shell | `kdotool` | best-effort | `desktop/kde.md` |
+| GNOME 45+ | normal window | GNOME Shell extension | none | `desktop/gnome.md` |
+
+Inline Fcitx5 works on any of these desktops once Fcitx5 is your input method.
+On stock GNOME/IBus, inline needs Fcitx5 installed and selected; the grid
+works without it.
 
 ## Requirements
 
-- Fedora with niri 26.04 (Fedora 44 tested). Wayland only.
+- Linux, Wayland, GTK 4.12+.
 - Build: `gtk4-devel`, `gtk4-layer-shell-devel`.
-- Runtime: `wtype`, `wl-clipboard`.
+- Runtime: `wtype`, `wl-clipboard`; `kdotool` on KDE; the GNOME Shell
+  extension on GNOME.
 
 ```bash
 sudo dnf install -y gtk4-devel gtk4-layer-shell-devel wtype wl-clipboard
@@ -105,6 +123,26 @@ the wallpaper behind it is sharp.
 `make print-binds` prints the file. `Ctrl+Alt+E` is intentionally not in the
 niri binds: it belongs to Fcitx so it can insert inline. `Ctrl+Alt+Shift+E`
 opens the overlay quick search as a fallback.
+
+## Other desktops
+
+**Sway** — copy `desktop/sway.conf` to `~/.config/sway/emojipick.conf` and
+`include` it from your Sway config. Sway has no backdrop blur; the panel is
+translucent. `Mod4+Period` opens the grid.
+
+**Hyprland** — copy `desktop/hyprland.conf` to
+`~/.config/hypr/emojipick.conf` and `source` it. It binds `Super+Period`,
+`Ctrl+Alt+Shift+E`, and adds the blur layer rules.
+
+**KDE Plasma 6** — install `kdotool` and add `emojipick grid` as a Custom
+Shortcut (`Meta+Period`). KWin 6.6+ supports layer-shell; blur is
+best-effort. See `desktop/kde.md`.
+
+**GNOME 45+** — install the extension in
+`gnome-extension/emojipick@nii01`, compile its schemas, and enable it. The
+extension supplies the focused-window bridge and the `Super+Period` /
+`Super+Shift+Period` shortcuts. There is no backdrop blur and the picker is
+a normal window. See `desktop/gnome.md`.
 
 ## Inline emoji search (Fcitx5)
 

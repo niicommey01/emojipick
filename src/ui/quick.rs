@@ -1,11 +1,10 @@
 use super::model;
+use crate::backend::{WindowBackend, WindowInfo};
 use crate::config::Config;
 use crate::data::Dataset;
 use crate::history::History;
-use crate::niri::WindowInfo;
 use crate::search;
 use gtk4::prelude::*;
-use gtk4_layer_shell::{Edge, LayerShell};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -17,12 +16,11 @@ pub fn build(
     cfg: Rc<Config>,
     history: Rc<RefCell<History>>,
     history_path: PathBuf,
+    backend: Rc<dyn WindowBackend>,
     target: Option<WindowInfo>,
-    monitor: Option<&gtk4::gdk::Monitor>,
 ) -> gtk4::Window {
-    let window = super::window::overlay(app, 640, 520, monitor);
-    window.set_anchor(Edge::Top, true);
-    window.set_margin(Edge::Top, 110);
+    let (window, kind) = super::window::overlay(app, 640, 520);
+    super::window::anchor_top(kind, &window, 110);
 
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
     root.add_css_class("panel");
@@ -60,6 +58,7 @@ pub fn build(
         let history = history.clone();
         let history_path = history_path.clone();
         let target = target.clone();
+        let backend = backend.clone();
         let app = app.clone();
         let window = window.clone();
         let entry = entry.clone();
@@ -116,6 +115,7 @@ pub fn build(
                 let app = app.clone();
                 let window = window.clone();
                 let target = target.clone();
+                let backend = backend.clone();
                 let history = history.clone();
                 let history_path = history_path.clone();
                 let cfg = cfg.clone();
@@ -125,6 +125,8 @@ pub fn build(
                     super::accept(
                         &app,
                         &window,
+                        kind,
+                        &backend,
                         &target,
                         &history,
                         &history_path,
@@ -176,6 +178,7 @@ pub fn build(
         let app = app.clone();
         let window = window.clone();
         let target = target.clone();
+        let backend = backend.clone();
         let history = history.clone();
         let history_path = history_path.clone();
         let cfg = cfg.clone();
@@ -188,6 +191,8 @@ pub fn build(
                 super::accept(
                     &app,
                     &window,
+                    kind,
+                    &backend,
                     &target,
                     &history,
                     &history_path,

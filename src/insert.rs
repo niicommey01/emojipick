@@ -1,12 +1,13 @@
+use crate::backend::{WindowBackend, WindowInfo};
 use crate::config::{Config, PasteChord, Resolved};
-use crate::niri::WindowInfo;
 use anyhow::{bail, Context, Result};
 use std::process::Command;
+use std::rc::Rc;
 use std::time::Duration;
 
 pub trait System {
     fn focused_window(&self) -> Option<WindowInfo>;
-    fn focus_window(&self, id: u64) -> Result<()>;
+    fn focus_window(&self, id: &str) -> Result<()>;
     fn type_text(&self, text: &str) -> Result<()>;
     fn send_chord(&self, chord: PasteChord) -> Result<()>;
     fn read_clipboard(&self) -> Option<String>;
@@ -14,15 +15,17 @@ pub trait System {
     fn sleep(&self, duration: Duration);
 }
 
-pub struct RealSystem;
+pub struct RealSystem {
+    pub backend: Rc<dyn WindowBackend>,
+}
 
 impl System for RealSystem {
     fn focused_window(&self) -> Option<WindowInfo> {
-        crate::niri::focused_window()
+        self.backend.focused_window()
     }
 
-    fn focus_window(&self, id: u64) -> Result<()> {
-        crate::niri::focus_window(id)
+    fn focus_window(&self, id: &str) -> Result<()> {
+        self.backend.focus_window(id)
     }
 
     fn type_text(&self, text: &str) -> Result<()> {
@@ -109,7 +112,7 @@ pub fn chord_args(chord: PasteChord) -> &'static [&'static str] {
 }
 
 pub fn insert(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System) -> Result<()> {
-    sys.focus_window(target.id)?;
+    sys.focus_window(&target.id)?;
     sys.sleep(Duration::from_millis(30));
     match sys.focused_window() {
         Some(window) if window.id == target.id => {}
@@ -144,8 +147,8 @@ fn insert_paste(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backend::WindowInfo;
     use crate::config::Config;
-    use crate::niri::WindowInfo;
     use std::cell::{Cell, RefCell};
 
     struct Fake {
@@ -156,7 +159,7 @@ mod tests {
         fail_type: bool,
         fail_focus: bool,
         fail_chord: bool,
-        focus_id: Option<u64>,
+        focus_id: Option<String>,
     }
 
     impl Fake {
@@ -181,14 +184,14 @@ mod tests {
     impl System for Fake {
         fn focused_window(&self) -> Option<WindowInfo> {
             Some(WindowInfo {
-                id: self.focus_id.unwrap_or(7),
+                id: self.focus_id.clone().unwrap_or_else(|| "7".to_string()),
                 app_id: Some("target".to_string()),
                 title: "target".to_string(),
                 pid: None,
             })
         }
 
-        fn focus_window(&self, id: u64) -> anyhow::Result<()> {
+        fn focus_window(&self, id: &str) -> anyhow::Result<()> {
             self.calls.borrow_mut().push(format!("focus:{id}"));
             if self.fail_focus {
                 anyhow::bail!("focus failed");
@@ -239,7 +242,7 @@ mod tests {
 
     fn win(app_id: &str) -> WindowInfo {
         WindowInfo {
-            id: 7,
+            id: "7".to_string(),
             app_id: Some(app_id.to_string()),
             title: "target".to_string(),
             pid: None,
@@ -301,7 +304,7 @@ mod tests {
     #[test]
     fn stale_focus_after_refocus_aborts_without_typing() {
         let mut f = Fake::new(Some("old"));
-        f.focus_id = Some(99);
+        f.focus_id = Some("99".to_string());
         assert!(insert("😂", &win("google-chrome"), &Config::default(), &f).is_err());
         assert!(!f
             .calls

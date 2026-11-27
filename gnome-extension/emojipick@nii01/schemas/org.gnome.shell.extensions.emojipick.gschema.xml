@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.emojipick"
+          path="/org/gnome/shell/extensions/emojipick/">
+    <key name="open-picker" type="as">
+      <default><![CDATA[['<Super>period']]]></default>
+      <summary>Open the emoji grid</summary>
+    </key>
+    <key name="open-quick" type="as">
+      <default><![CDATA[['<Super><Shift>period']]]></default>
+      <summary>Open the emoji quick search</summary>
+    </key>
+  </schema>
+</schemalist>
