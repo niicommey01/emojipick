@@ -42,14 +42,14 @@ From a checkout:
 Hosted build:
 
 ```bash
-curl -fsSL https://niicommey.me/emojipick/install.sh | bash
+curl -fsSL https://emojipick.niicommey.me/install.sh | bash
 ```
 
 For your own host, replace the URL; the installer is host-agnostic. Users can
 still compile instead of downloading the prebuilt binary:
 
 ```bash
-curl -fsSL https://niicommey.me/emojipick/install.sh | bash -s -- --source-only
+curl -fsSL https://emojipick.niicommey.me/install.sh | bash -s -- --source-only
 ```
 
 The default install is the **core grid picker**: binary, icons, desktop

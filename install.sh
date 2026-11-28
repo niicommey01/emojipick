@@ -17,7 +17,7 @@ set -euo pipefail
 # BASE_URL is enough for a VPS/static host: install.sh, the tarball and
 # SHA256SUMS are expected under https://<host>/v<version>/.
 REPO="${EMOJIPICK_REPO:-niicommey01/emojipick}"
-VERSION="${EMOJIPICK_VERSION:-0.1.5}"
+VERSION="${EMOJIPICK_VERSION:-0.1.4}"
 ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64) ARCH=x86_64 ;;
