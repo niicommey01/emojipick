@@ -17,7 +17,7 @@ set -euo pipefail
 # BASE_URL is enough for a VPS/static host: install.sh, the tarball and
 # SHA256SUMS are expected under https://<host>/v<version>/.
 REPO="${EMOJIPICK_REPO:-niicommey01/emojipick}"
-VERSION="${EMOJIPICK_VERSION:-0.1.3}"
+VERSION="${EMOJIPICK_VERSION:-0.1.4}"
 ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64) ARCH=x86_64 ;;
@@ -430,7 +430,8 @@ fi
 
 packages=()
 if [ "$PM" = dnf ]; then
-    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 google-noto-color-emoji-fonts python3 curl tar patch)
+    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python3 curl tar patch)
+    [ "$DO_FONT" = no ] && packages+=(google-noto-color-emoji-fonts)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkgconf-pkg-config)
     if [ "$DESKTOP" = kde ]; then
         if [ "$DRY_RUN" = 1 ] || dnf list --available kdotool >/dev/null 2>&1; then
@@ -441,7 +442,8 @@ if [ "$PM" = dnf ]; then
     fi
     [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust pkgconf-pkg-config gcc gcc-c++)
 elif [ "$PM" = pacman ]; then
-    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 noto-fonts-emoji python curl tar patch)
+    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python curl tar patch)
+    [ "$DO_FONT" = no ] && packages+=(noto-fonts-emoji)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 gcc pkgconf patch)
     [ "$need_build" = 1 ] && packages+=(rust pkgconf gcc)
     if [ "$DESKTOP" = kde ] && ! pacman -Si kdotool >/dev/null 2>&1; then
@@ -450,7 +452,8 @@ elif [ "$PM" = pacman ]; then
         [ "$DESKTOP" = kde ] && packages+=(kdotool)
     fi
 elif [ "$PM" = apt ]; then
-    packages=(libgtk-4-1 wtype wl-clipboard libglib2.0-bin fonts-noto-color-emoji python3 curl tar patch)
+    packages=(libgtk-4-1 wtype wl-clipboard libglib2.0-bin python3 curl tar patch)
+    [ "$DO_FONT" = no ] && packages+=(fonts-noto-color-emoji)
     if apt-cache show libgtk4-layer-shell0 >/dev/null 2>&1; then
         packages+=(libgtk4-layer-shell0)
     fi
@@ -464,7 +467,8 @@ elif [ "$PM" = apt ]; then
         fi
     fi
 elif [ "$PM" = zypper ]; then
-    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2-tools noto-coloremoji-fonts python3 curl tar patch)
+    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2-tools python3 curl tar patch)
+    [ "$DO_FONT" = no ] && packages+=(noto-coloremoji-fonts)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkg-config patch)
     [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust)
 fi
