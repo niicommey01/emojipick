@@ -14,7 +14,7 @@ variant="${EMOJIPICK_FONT_VARIANT:-lite}"
 
 case "$variant" in
     lite)
-        url="${EMOJIPICK_FONT_URL:-https://emojipick.niicommey.me/fonts/AppleColorEmoji-48.ttf}"
+        url="${EMOJIPICK_FONT_URL:-https://niicommey.me/emojipick/fonts/AppleColorEmoji-48.ttf}"
         sha256="${EMOJIPICK_FONT_SHA256:-c9d33ac15865a9ea8560f2d87648e58d96fc657c0aa7fc0960c5b1016ddab232}"
         label="48px lite (14 MB)"
         ;;
