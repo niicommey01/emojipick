@@ -33,15 +33,25 @@ esac
 mkdir -p "$font_dir" "$conf_dir"
 
 have_system_font=0
-if fc-list 2>/dev/null | grep -qi "Apple Color Emoji"; then
+if [ ! -s "$font" ] && fc-list 2>/dev/null | grep -qi "Apple Color Emoji"; then
     have_system_font=1
+fi
+
+skip_download=0
+if [ "${EMOJIPICK_FONT_FORCE:-0}" != "1" ] && [ -s "$font" ] && [ -n "$sha256" ]; then
+    current_sha="$(sha256sum "$font" | awk '{print $1}')"
+    if [ "$current_sha" = "$sha256" ]; then
+        skip_download=1
+        echo "The requested Apple Color Emoji variant is already installed."
+    fi
+elif [ "${EMOJIPICK_FONT_FORCE:-0}" != "1" ] && [ "$have_system_font" = 1 ]; then
+    skip_download=1
+    echo "Apple Color Emoji is already installed system-wide; keeping it."
 fi
 
 if [ -n "${EMOJIPICK_FONT_FILE:-}" ]; then
     install -m644 "$EMOJIPICK_FONT_FILE" "$font"
-elif [ "$have_system_font" = 1 ] && [ "${EMOJIPICK_FONT_FORCE:-0}" != "1" ]; then
-    echo "Apple Color Emoji is already installed; keeping the existing font."
-elif [ ! -s "$font" ] || [ "${EMOJIPICK_FONT_FORCE:-0}" = "1" ]; then
+elif [ "$skip_download" = 0 ]; then
     tmp="$font.tmp"
     echo "Downloading Apple Color Emoji: $label"
     if command -v curl >/dev/null 2>&1; then
