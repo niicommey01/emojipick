@@ -17,7 +17,7 @@ set -euo pipefail
 # BASE_URL is enough for a VPS/static host: install.sh, the tarball and
 # SHA256SUMS are expected under https://<host>/v<version>/.
 REPO="${EMOJIPICK_REPO:-niicommey01/emojipick}"
-VERSION="${EMOJIPICK_VERSION:-0.1.1}"
+VERSION="${EMOJIPICK_VERSION:-0.1.2}"
 ARCH="$(uname -m)"
 case "$ARCH" in
     x86_64|amd64) ARCH=x86_64 ;;
@@ -43,8 +43,9 @@ esac
 DRY_RUN=0
 ASSUME_YES=0
 DO_DEPS=1
-DO_FCITX=auto
-DO_FONT=auto
+DO_FCITX=no
+DO_FONT=no
+DO_QUICK=0
 DO_DESKTOP=1
 DO_RELOAD=1
 UNINSTALL=0
@@ -103,11 +104,16 @@ usage: install.sh [options]
   --source-only        download the source and build; do not use a prebuilt binary
   --from-source        build the binary from source
   --no-deps            do not install distribution packages
+  --fcitx              add Fcitx inline search (default: off)
   --no-fcitx           skip Fcitx inline setup
-  --fcitx              configure Fcitx even on a GNOME/IBus session
-  --no-font            skip Apple Color Emoji
-  --font               download/install Apple Color Emoji
+  --quick              add the Ctrl+Alt+Shift+E quick overlay (default: off)
+  --no-quick           skip the quick overlay
+  --font               alias for --font-lite
+  --font-lite          add 48px Apple Color Emoji (14 MB, full glyph coverage)
+  --font-full          add the full eight-strike Apple font (116 MB)
   --font-path FILE     use a local TTF instead of downloading
+  --no-font            skip Apple Color Emoji (default)
+  --all                quick + inline + lite font
   --no-desktop         skip niri/Sway/Hyprland/GNOME/KDE hotkey setup
   --desktop NAME       force niri|sway|hyprland|kde|gnome
   --no-reload          do not reload the running desktop
@@ -126,9 +132,13 @@ while [ $# -gt 0 ]; do
         --no-deps) DO_DEPS=0 ;;
         --no-fcitx) DO_FCITX=no ;;
         --fcitx) DO_FCITX=yes ;;
+        --quick) DO_QUICK=1 ;;
+        --no-quick) DO_QUICK=0 ;;
+        --all) DO_FCITX=yes; DO_FONT=lite; DO_QUICK=1 ;;
         --no-font) DO_FONT=no ;;
-        --font) DO_FONT=yes ;;
-        --font-path) shift; FONT_FILE="${1:-}"; [ -n "$FONT_FILE" ] || die "--font-path needs a file"; DO_FONT=yes ;;
+        --font|--font-lite) DO_FONT=lite ;;
+        --font-full) DO_FONT=full ;;
+        --font-path) shift; FONT_FILE="${1:-}"; [ -n "$FONT_FILE" ] || die "--font-path needs a file"; DO_FONT=lite ;;
         --no-desktop) DO_DESKTOP=0 ;;
         --desktop) shift; DESKTOP_OVERRIDE="${1:-}" ;;
         --no-reload) DO_RELOAD=0 ;;
@@ -383,6 +393,7 @@ say "emojipick installer"
 info "desktop: ${DESKTOP:-unknown}"
 info "wayland: $(is_wayland && echo yes || echo no)"
 info "prefix:  $HOME_DIR/.local"
+info "quick:   $DO_QUICK"
 info "fcitx:   $DO_FCITX"
 info "font:    $DO_FONT"
 if [ "$DRY_RUN" = 1 ]; then
@@ -391,12 +402,6 @@ fi
 
 if ! is_wayland; then
     warn "this is not a Wayland session; the picker will not run here"
-fi
-
-if [ "$DO_FCITX" = auto ] && [ "$DESKTOP" = gnome ] &&
-   ! command -v fcitx5 >/dev/null 2>&1; then
-    DO_FCITX=no
-    info "GNOME/IBus without Fcitx5: skipping inline mode (use --fcitx to opt in)."
 fi
 
 if ! confirm "Install emojipick now?"; then
@@ -425,7 +430,7 @@ fi
 
 packages=()
 if [ "$PM" = dnf ]; then
-    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python3 curl tar patch)
+    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 google-noto-color-emoji-fonts python3 curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkgconf-pkg-config)
     if [ "$DESKTOP" = kde ]; then
         if [ "$DRY_RUN" = 1 ] || dnf list --available kdotool >/dev/null 2>&1; then
@@ -436,7 +441,7 @@ if [ "$PM" = dnf ]; then
     fi
     [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust pkgconf-pkg-config gcc gcc-c++)
 elif [ "$PM" = pacman ]; then
-    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 python curl tar patch)
+    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2 noto-fonts-emoji python curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 gcc pkgconf patch)
     [ "$need_build" = 1 ] && packages+=(rust pkgconf gcc)
     if [ "$DESKTOP" = kde ] && ! pacman -Si kdotool >/dev/null 2>&1; then
@@ -445,7 +450,7 @@ elif [ "$PM" = pacman ]; then
         [ "$DESKTOP" = kde ] && packages+=(kdotool)
     fi
 elif [ "$PM" = apt ]; then
-    packages=(libgtk-4-1 wtype wl-clipboard libglib2.0-bin python3 curl tar patch)
+    packages=(libgtk-4-1 wtype wl-clipboard libglib2.0-bin fonts-noto-color-emoji python3 curl tar patch)
     if apt-cache show libgtk4-layer-shell0 >/dev/null 2>&1; then
         packages+=(libgtk4-layer-shell0)
     fi
@@ -459,7 +464,7 @@ elif [ "$PM" = apt ]; then
         fi
     fi
 elif [ "$PM" = zypper ]; then
-    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2-tools python3 curl tar patch)
+    packages=(gtk4 gtk4-layer-shell wtype wl-clipboard glib2-tools noto-coloremoji-fonts python3 curl tar patch)
     [ "$DO_FCITX" != no ] && packages+=(fcitx5 fcitx5-devel gcc-c++ pkg-config patch)
     [ "$need_build" = 1 ] && packages+=(gtk4-devel gtk4-layer-shell-devel cargo rust)
 fi
@@ -544,17 +549,9 @@ for icon in "$ASSETS_ROOT"/assets/icons/*.svg; do record_file "$DATA_DIR/icons/$
 
 # ----------------------------------------------------------------- fcitx ----
 
-if [ "$DO_FCITX" != no ]; then
-    if [ "$DO_FCITX" = auto ] && ! command -v fcitx5 >/dev/null 2>&1; then
-        if [ "$DESKTOP" = gnome ]; then
-            info "GNOME/IBus session without Fcitx5: skipping inline setup (grid still works)."
-            DO_FCITX=no
-        fi
-    fi
-    if [ "$DO_FCITX" = yes ] && ! command -v fcitx5 >/dev/null 2>&1; then
-        warn "fcitx5 is not installed; skipping inline setup"
-        DO_FCITX=no
-    fi
+if [ "$DO_FCITX" != no ] && ! command -v fcitx5 >/dev/null 2>&1; then
+    warn "fcitx5 is not installed; skipping inline setup"
+    DO_FCITX=no
 fi
 
 if [ "$DO_FCITX" != no ]; then
@@ -584,19 +581,13 @@ fi
 # ------------------------------------------------------------------ font ----
 
 if [ "$DO_FONT" != no ]; then
-    if [ -z "$FONT_FILE" ] && ! fc-list 2>/dev/null | grep -qi "Apple Color Emoji"; then
-        confirm "Download the third-party Apple Color Emoji font (116 MB)?" || DO_FONT=no
-    fi
-fi
-
-if [ "$DO_FONT" != no ]; then
-    say "Apple Color Emoji"
-    font_env=()
+    say "Apple Color Emoji: $DO_FONT"
+    font_env=(EMOJIPICK_FONT_VARIANT="$DO_FONT")
     had_font=0
     [ -s "$DATA_HOME/fonts/AppleColorEmoji.ttf" ] && had_font=1
     [ -n "$FONT_FILE" ] && font_env+=(EMOJIPICK_FONT_FILE="$FONT_FILE")
     if [ "$DRY_RUN" = 1 ]; then
-        info "would install the third-party Apple Color Emoji font"
+        info "would install the third-party Apple Color Emoji font ($DO_FONT)"
     else
         if ! env EMOJIPICK_ASSETS="$ASSETS_ROOT" "${font_env[@]}" \
             "$ASSETS_ROOT/scripts/install-font.sh"; then
@@ -636,6 +627,9 @@ if [ "$DO_DESKTOP" = 1 ]; then
                 mkdir -p "$niri_dir"
                 sed "s|spawn \"emojipick\"|spawn \"$BIN\"|g" \
                     "$ASSETS_ROOT/niri/emojipick.kdl" > "$niri_dir/emojipick.kdl"
+                if [ "$DO_QUICK" = 0 ]; then
+                    sed -i '/Ctrl+Alt+Shift+E/d' "$niri_dir/emojipick.kdl"
+                fi
             else
                 info "would write $niri_dir/emojipick.kdl"
             fi
@@ -662,6 +656,9 @@ if [ "$DO_DESKTOP" = 1 ]; then
                 mkdir -p "$sway_dir"
                 sed "s|emojipick grid|$BIN grid|; s|emojipick quick|$BIN quick|" \
                     "$ASSETS_ROOT/desktop/sway.conf" > "$sway_snippet"
+                if [ "$DO_QUICK" = 0 ]; then
+                    sed -i '/Ctrl+Alt+Shift+e/d' "$sway_snippet"
+                fi
             else
                 info "would write $sway_snippet"
             fi
@@ -684,6 +681,9 @@ if [ "$DO_DESKTOP" = 1 ]; then
                 mkdir -p "$hypr_dir"
                 sed "s|emojipick grid|$BIN grid|; s|emojipick quick|$BIN quick|" \
                     "$ASSETS_ROOT/desktop/hyprland.conf" > "$hypr_snippet"
+                if [ "$DO_QUICK" = 0 ]; then
+                    sed -i '/CTRL ALT SHIFT/d' "$hypr_snippet"
+                fi
             else
                 info "would write $hypr_snippet"
             fi
@@ -709,13 +709,23 @@ if [ "$DO_DESKTOP" = 1 ]; then
                 install -m644 "$ext_src/extension.js" "$ext_dir/"
                 install -m644 "$ext_src/schemas/"*.xml "$ext_dir/schemas/"
                 glib-compile-schemas "$ext_dir/schemas"
+                quick_value=false
+                [ "$DO_QUICK" = 1 ] && quick_value=true
+                gsettings --schemadir "$ext_dir/schemas" set \
+                    org.gnome.shell.extensions.emojipick enable-quick "$quick_value" \
+                    >/dev/null 2>&1 || warn "could not set GNOME quick-search preference"
+                gnome-extensions disable emojipick@nii01 >/dev/null 2>&1 || true
                 gnome-extensions enable emojipick@nii01 >/dev/null 2>&1 || \
                     warn "enable the extension after logging out: gnome-extensions enable emojipick@nii01"
             fi
             record_file "$ext_dir/metadata.json"
             record_file "$ext_dir/extension.js"
             record_file "$ext_dir/schemas/org.gnome.shell.extensions.emojipick.gschema.xml"
-            info "GNOME: log out and back in, then use Super+Period."
+            if [ "$DO_QUICK" = 1 ]; then
+                info "GNOME: log out and back in; Super+Period grid, Super+Shift+Period quick."
+            else
+                info "GNOME: log out and back in, then use Super+Period."
+            fi
             ;;
         kde)
             apps="$HOME_DIR/.local/share/applications"
@@ -731,7 +741,8 @@ Exec=$BIN grid
 StartupNotify=false
 X-KDE-GlobalAccel-CommandShortcut=true
 DESKTOP
-                cat > "$apps/emojipick-quick.desktop" <<DESKTOP
+                if [ "$DO_QUICK" = 1 ]; then
+                    cat > "$apps/emojipick-quick.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Emojipick quick
@@ -739,17 +750,27 @@ Exec=$BIN quick
 StartupNotify=false
 X-KDE-GlobalAccel-CommandShortcut=true
 DESKTOP
+                else
+                    rm -f "$apps/emojipick-quick.desktop"
+                fi
                 if command -v kwriteconfig6 >/dev/null 2>&1; then
                     kwriteconfig6 --file kglobalshortcutsrc \
                         --group services --group emojipick-grid.desktop --key _launch "Meta+Period" || true
-                    kwriteconfig6 --file kglobalshortcutsrc \
-                        --group services --group emojipick-quick.desktop --key _launch "Ctrl+Alt+Shift+E" || true
+                    if [ "$DO_QUICK" = 1 ]; then
+                        kwriteconfig6 --file kglobalshortcutsrc \
+                            --group services --group emojipick-quick.desktop --key _launch "Ctrl+Alt+Shift+E" || true
+                    else
+                        kwriteconfig6 --file kglobalshortcutsrc \
+                            --group services --group emojipick-quick.desktop --key _launch "" || true
+                    fi
                 else
                     warn "kwriteconfig6 not found; add the shortcuts in System Settings"
                 fi
             fi
             record_file "$apps/emojipick-grid.desktop"
-            record_file "$apps/emojipick-quick.desktop"
+            if [ "$DO_QUICK" = 1 ]; then
+                record_file "$apps/emojipick-quick.desktop"
+            fi
             info "KDE: a logout may be needed before the shortcuts take effect."
             ;;
         *)
@@ -778,10 +799,27 @@ Installed:
 
 Next:
   - Log out and back in once for environment.d and the GNOME extension.
-  - niri/Sway/Hyprland: Mod+. opens the grid; Ctrl+Alt+Shift+E the quick search.
-  - GNOME: Super+Period / Super+Shift+Period.
-  - Inline: Ctrl+Alt+E, then type a name; Enter inserts.
-  - macOS font fallback: fc-match emoji
+  - niri/Sway/Hyprland: Mod+. opens the grid.
+  - GNOME: Super+Period opens the grid.
+EOF
+
+if [ "$DO_QUICK" = 1 ]; then
+    echo "  - Quick overlay: Ctrl+Alt+Shift+E (GNOME: Super+Shift+Period)."
+fi
+if [ "$DO_FCITX" != no ]; then
+    echo "  - Inline: Ctrl+Alt+E, then type a name; Enter inserts."
+fi
+if [ "$DO_FONT" = no ]; then
+    echo "  - Using the system emoji font; add Apple artwork with --font-lite (14 MB)."
+fi
+cat <<EOF
+
+Add-ons:
+  --quick        quick overlay keybinding
+  --fcitx        Fcitx inline search
+  --font-lite    48px Apple Color Emoji (14 MB)
+  --font-full    full eight-strike Apple font (116 MB)
+  --all          quick + inline + lite font
 
 Uninstall:
   ${SCRIPT_DIR:+$SCRIPT_DIR/}install.sh --uninstall

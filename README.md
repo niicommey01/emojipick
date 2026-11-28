@@ -52,19 +52,29 @@ still compile instead of downloading the prebuilt binary:
 curl -fsSL https://emojipick.niicommey.me/install.sh | bash -s -- --source-only
 ```
 
-The installer detects Fedora/Arch/Ubuntu, installs the runtime packages,
-installs the binary and icons in `~/.local`, wires the desktop hotkey,
-configures Fcitx inline search and (optionally) downloads the third-party
-Apple Color Emoji font. It backs up every config it touches and can be
-removed with:
+The default install is the **core grid picker**: binary, icons, desktop
+hotkey and the system Noto Color Emoji font. It does not download an emoji
+font, does not change Fcitx, and does not add the quick-overlay keybinding.
+It backs up every config it touches and can be removed with:
 
 ```bash
 ./install.sh --uninstall
 ```
 
-Useful flags: `--dry-run`, `--yes`, `--no-fcitx`, `--no-font`,
-`--font-path FILE`, `--no-desktop`, `--desktop niri|sway|hyprland|kde|gnome`,
-`--no-reload`.
+Add-ons:
+
+```bash
+./install.sh --quick        # quick overlay on Ctrl+Alt+Shift+E
+./install.sh --fcitx        # Fcitx inline search on Ctrl+Alt+E
+./install.sh --font-lite    # 48px Apple font, 14 MB, all glyphs
+./install.sh --font-full    # full eight-strike Apple font, 116 MB
+./install.sh --all          # quick + inline + lite font (~17 MB total)
+```
+
+Core install is under 1 MB to download. The 48px lite font keeps every glyph
+and the `morx` table (flags, family/ZWJ sequences) and only removes the higher
+bitmap resolutions. Useful flags: `--dry-run`, `--yes`, `--font-path FILE`,
+`--no-desktop`, `--desktop niri|sway|hyprland|kde|gnome`, `--no-reload`.
 
 Build a release locally on Ubuntu 24.04 (or a matching container) with
 `scripts/package-release.sh`; the prebuilt binary then runs on Fedora 40+,
@@ -180,13 +190,18 @@ make install          # binary + icon set in ~/.local
 
 ## Apple emoji as the default emoji font
 
-`make font` downloads the third-party
-[samuelngs/apple-emoji-ttf](https://github.com/samuelngs/apple-emoji-ttf)
-Linux TTF, installs it in `~/.local/share/fonts`, and writes
+`make font` installs the **48px lite** Apple Color Emoji font (14 MB): every
+glyph and the `morx` table are preserved, only the 20–96px bitmap strikes
+above 48px are removed. `make font-full` installs the original eight-strike
+font (116 MB). Both write
 `~/.config/fontconfig/conf.d/60-apple-color-emoji.conf`. The preference is
 scoped to the emoji family, the `Noto Color Emoji` alias and the `und-zsye`
 emoji fallback, so ordinary text and symbols are not recoloured. No sudo is
 needed.
+
+The lite font is generated reproducibly from the full TTF with
+`scripts/make-lite-font.py`. The installer’s `--font-lite` downloads the
+hosted 48px font; `--font-full` uses the original full font.
 
 It also runs `make font-flatpaks`, which writes the same preference into each
 installed Flatpak app's own fontconfig, because sandboxes do not read

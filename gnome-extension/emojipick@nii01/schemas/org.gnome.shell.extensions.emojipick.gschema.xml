@@ -6,6 +6,10 @@
       <default><![CDATA[['<Super>period']]]></default>
       <summary>Open the emoji grid</summary>
     </key>
+    <key name="enable-quick" type="b">
+      <default>false</default>
+      <summary>Enable the quick search shortcut</summary>
+    </key>
     <key name="open-quick" type="as">
       <default><![CDATA[['<Super><Shift>period']]]></default>
       <summary>Open the emoji quick search</summary>

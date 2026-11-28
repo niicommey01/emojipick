@@ -33,17 +33,23 @@ export default class EmojipickExtension extends Extension {
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
             () => this._open('grid'));
 
-        Main.wm.addKeybinding(
-            'open-quick',
-            this._settings,
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
-            () => this._open('quick'));
+        this._quickBound = this._settings.get_boolean('enable-quick');
+        if (this._quickBound) {
+            Main.wm.addKeybinding(
+                'open-quick',
+                this._settings,
+                Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+                () => this._open('quick'));
+        }
     }
 
     disable() {
         Main.wm.removeKeybinding('open-picker');
-        Main.wm.removeKeybinding('open-quick');
+        if (this._quickBound) {
+            Main.wm.removeKeybinding('open-quick');
+            this._quickBound = false;
+        }
         if (this._dbus) {
             this._dbus.unexport();
             this._dbus = null;

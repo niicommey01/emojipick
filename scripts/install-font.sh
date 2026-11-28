@@ -3,14 +3,32 @@ set -euo pipefail
 # Install the third-party Apple Color Emoji TTF for the current user.
 # No sudo: the font lives in ~/.local/share/fonts and is picked up by
 # fontconfig; Flatpak apps get their own preference file.
+#
+# EMOJIPICK_FONT_VARIANT=lite (48px, ~14 MB) or full (8 strikes, ~116 MB).
 assets="${EMOJIPICK_ASSETS:-$(cd "$(dirname "$0")/.." && pwd)}"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 font_dir="$data_home/fonts"
 font="$font_dir/AppleColorEmoji.ttf"
 conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
-tag="macos-26-20260722-484daf4e"
-url="${EMOJIPICK_FONT_URL:-https://github.com/samuelngs/apple-emoji-ttf/releases/download/$tag/AppleColorEmoji-Linux.ttf}"
-sha256="${EMOJIPICK_FONT_SHA256:-e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f}"
+variant="${EMOJIPICK_FONT_VARIANT:-lite}"
+
+case "$variant" in
+    lite)
+        url="${EMOJIPICK_FONT_URL:-https://emojipick.niicommey.me/fonts/AppleColorEmoji-48.ttf}"
+        sha256="${EMOJIPICK_FONT_SHA256:-c9d33ac15865a9ea8560f2d87648e58d96fc657c0aa7fc0960c5b1016ddab232}"
+        label="48px lite (14 MB)"
+        ;;
+    full)
+        tag="macos-26-20260722-484daf4e"
+        url="${EMOJIPICK_FONT_URL:-https://github.com/samuelngs/apple-emoji-ttf/releases/download/$tag/AppleColorEmoji-Linux.ttf}"
+        sha256="${EMOJIPICK_FONT_SHA256:-e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f}"
+        label="full eight-strike font (116 MB)"
+        ;;
+    *)
+        echo "unknown font variant: $variant (use lite or full)" >&2
+        exit 1
+        ;;
+esac
 
 mkdir -p "$font_dir" "$conf_dir"
 
@@ -25,7 +43,7 @@ elif [ "$have_system_font" = 1 ] && [ "${EMOJIPICK_FONT_FORCE:-0}" != "1" ]; the
     echo "Apple Color Emoji is already installed; keeping the existing font."
 elif [ ! -s "$font" ] || [ "${EMOJIPICK_FONT_FORCE:-0}" = "1" ]; then
     tmp="$font.tmp"
-    echo "Downloading Apple Color Emoji (116 MB, third-party build)..."
+    echo "Downloading Apple Color Emoji: $label"
     if command -v curl >/dev/null 2>&1; then
         curl -fL --progress-bar -o "$tmp" "$url"
     elif command -v wget >/dev/null 2>&1; then
@@ -57,7 +75,7 @@ if [ "${EMOJIPICK_NO_GHOSTTY:-0}" != "1" ]; then
 fi
 
 if [ -s "$font" ]; then
-    echo "Apple Color Emoji installed at $font"
+    echo "Apple Color Emoji ($variant) installed at $font"
 else
     echo "Using the existing system Apple Color Emoji font"
 fi

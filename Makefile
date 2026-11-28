@@ -1,7 +1,7 @@
 PREFIX ?= $(HOME)/.local
 BIN := target/release/emojipick
 
-.PHONY: build test lint data font font-flatpaks font-ghostty fcitx gnome-extension install print-binds uninstall
+.PHONY: build test lint data font font-full font-flatpaks font-ghostty fcitx gnome-extension install print-binds uninstall
 
 build:
 	cargo build --release
@@ -22,7 +22,10 @@ data:
 	python3 tools/gen_fcitx_data.py
 
 font:
-	./scripts/install-font.sh
+	EMOJIPICK_FONT_VARIANT=lite ./scripts/install-font.sh
+
+font-full:
+	EMOJIPICK_FONT_VARIANT=full ./scripts/install-font.sh
 
 font-flatpaks:
 	./scripts/font-flatpaks.sh
