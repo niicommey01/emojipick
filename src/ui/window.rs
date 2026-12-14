@@ -51,7 +51,10 @@ pub fn begin_insert(kind: SurfaceKind, window: &gtk4::Window) {
 
 pub fn end_insert(kind: SurfaceKind, window: &gtk4::Window) {
     match kind {
-        SurfaceKind::Layer => window.set_keyboard_mode(KeyboardMode::Exclusive),
+        SurfaceKind::Layer => {
+            window.set_keyboard_mode(KeyboardMode::Exclusive);
+            window.present();
+        }
         SurfaceKind::Toplevel => window.present(),
     }
 }

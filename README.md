@@ -369,9 +369,15 @@ state paths use the XDG variables.
 
 ## Behaviour and limits
 
+- The grid keeps four tightly packed columns in a 360×360 square on a soft
+  translucent surface. Its first paint builds 32 cells, then fills the current
+  category/search results in an idle pass. Gaussian blur comes from the
+  compositor support listed above.
 - After inserting, the panel stays open so you can insert several emoji in a
-  row (`stay_open = true`). Each insert briefly hands focus to the target and
-  returns. Esc closes the panel.
+  row (`stay_open = true`). Each insert briefly hands focus to the target, then
+  explicitly re-presents the overlay and restores search focus, so a sequential
+  Enter inserts another emoji rather than sending Return to the target.
+  Overlapping activations are ignored while a focus handoff is in progress.
 - Type path: single emoji are typed directly; the clipboard is untouched.
 - Paste path: only a plain-text clipboard is snapshotted and restored, and
   only if it still holds the emoji; rich or file clipboard contents are

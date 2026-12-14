@@ -45,6 +45,7 @@ pub fn build(
     let selected = Rc::new(Cell::new(0usize));
     let rows: Rc<RefCell<Vec<gtk4::ListBoxRow>>> = Rc::new(RefCell::new(Vec::new()));
     let chars: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+    let inserting = Rc::new(super::InsertionGate::default());
 
     let rebuild: Rc<dyn Fn()> = {
         let list = list.clone();
@@ -62,6 +63,7 @@ pub fn build(
         let app = app.clone();
         let window = window.clone();
         let entry = entry.clone();
+        let inserting = inserting.clone();
         Rc::new(move || {
             list.remove_all();
             rows.borrow_mut().clear();
@@ -121,6 +123,7 @@ pub fn build(
                 let cfg = cfg.clone();
                 let ch = emoji.char.clone();
                 let entry = entry.clone();
+                let inserting = inserting.clone();
                 button.connect_clicked(move |_| {
                     super::accept(
                         &app,
@@ -133,6 +136,7 @@ pub fn build(
                         &cfg,
                         &ch,
                         &entry,
+                        &inserting,
                     );
                 });
 
@@ -185,6 +189,7 @@ pub fn build(
         let selected = selected.clone();
         let chars = chars.clone();
         let entry_for_focus = entry.clone();
+        let inserting = inserting.clone();
         entry.connect_activate(move |_| {
             let index = selected.get();
             if let Some(ch) = chars.borrow().get(index).cloned() {
@@ -199,6 +204,7 @@ pub fn build(
                     &cfg,
                     &ch,
                     &entry_for_focus,
+                    &inserting,
                 );
             }
         });

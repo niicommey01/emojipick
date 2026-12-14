@@ -121,6 +121,9 @@ pub fn insert(text: &str, target: &WindowInfo, cfg: &Config, sys: &dyn System) -
     match cfg.resolve_mode_for(target) {
         Resolved::Type => {
             if sys.type_text(text).is_ok() {
+                // Do not re-present the picker before the virtual-key events
+                // have had time to reach the target.
+                sys.sleep(Duration::from_millis(50));
                 return Ok(());
             }
             insert_paste(text, target, cfg, sys)
@@ -153,6 +156,7 @@ mod tests {
 
     struct Fake {
         calls: RefCell<Vec<String>>,
+        sleeps: RefCell<Vec<Duration>>,
         clip: RefCell<Option<String>>,
         reads: Cell<u32>,
         steal: RefCell<Option<String>>,
@@ -166,6 +170,7 @@ mod tests {
         fn new(clip: Option<&str>) -> Self {
             Self {
                 calls: RefCell::new(vec![]),
+                sleeps: RefCell::new(vec![]),
                 clip: RefCell::new(clip.map(str::to_string)),
                 reads: Cell::new(0),
                 steal: RefCell::new(None),
@@ -237,7 +242,9 @@ mod tests {
             Ok(())
         }
 
-        fn sleep(&self, _duration: Duration) {}
+        fn sleep(&self, duration: Duration) {
+            self.sleeps.borrow_mut().push(duration);
+        }
     }
 
     fn win(app_id: &str) -> WindowInfo {
@@ -257,6 +264,16 @@ mod tests {
         assert_eq!(calls[0], "focus:7");
         assert_eq!(calls[1], "type:😂");
         assert!(!calls.iter().any(|c| c.starts_with("clip-write")));
+    }
+
+    #[test]
+    fn type_path_waits_for_virtual_key_delivery_before_returning() {
+        let f = Fake::new(Some("old"));
+        insert("😂", &win("com.mitchellh.ghostty"), &Config::default(), &f).unwrap();
+        assert_eq!(
+            f.sleeps.borrow().as_slice(),
+            [Duration::from_millis(30), Duration::from_millis(50)]
+        );
     }
 
     #[test]

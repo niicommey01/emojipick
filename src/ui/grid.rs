@@ -10,7 +10,12 @@ use std::rc::Rc;
 use std::time::SystemTime;
 
 const COLUMNS: usize = 4;
+const INITIAL_GRID_RESULTS: usize = 32;
 const MAX_GRID_RESULTS: usize = 300;
+
+fn grid_result_limit(total: usize, requested: usize) -> usize {
+    total.min(requested).min(MAX_GRID_RESULTS)
+}
 
 pub fn build(
     app: &gtk4::Application,
@@ -21,8 +26,8 @@ pub fn build(
     backend: Rc<dyn WindowBackend>,
     target: Option<WindowInfo>,
 ) -> gtk4::Window {
-    let (window, kind) = super::window::overlay(app, 460, 620);
-    let root = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
+    let (window, kind) = super::window::overlay(app, 360, 360);
+    let root = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     root.add_css_class("panel");
     window.set_child(Some(&root));
 
@@ -34,13 +39,16 @@ pub fn build(
     scroller.set_vexpand(true);
     scroller.set_hexpand(true);
     scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
-    scroller.set_child(Some(&new_flow()));
+    let initial_flow = new_flow();
+    let initial_frame = gtk4::CenterBox::new();
+    initial_frame.set_center_widget(Some(&initial_flow));
+    scroller.set_child(Some(&initial_frame));
     root.append(&scroller);
 
-    let category_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
+    let category_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
     category_bar.add_css_class("category-bar");
     category_bar.set_halign(gtk4::Align::Center);
-    category_bar.set_margin_top(4);
+    category_bar.set_margin_top(2);
     root.append(&category_bar);
 
     let footer = gtk4::Label::new(None);
@@ -53,8 +61,9 @@ pub fn build(
     let selected = Rc::new(Cell::new(0usize));
     let chars: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let buttons: Rc<RefCell<Vec<gtk4::Button>>> = Rc::new(RefCell::new(Vec::new()));
+    let inserting = Rc::new(super::InsertionGate::default());
 
-    let rebuild: Rc<dyn Fn()> = {
+    let rebuild: Rc<dyn Fn(usize)> = {
         let scroller = scroller.clone();
         let entry = entry.clone();
         let footer = footer.clone();
@@ -71,9 +80,12 @@ pub fn build(
         let app = app.clone();
         let window = window.clone();
         let entry = entry.clone();
-        Rc::new(move || {
+        let inserting = inserting.clone();
+        Rc::new(move |requested| {
             let flow = new_flow();
-            scroller.set_child(Some(&flow));
+            let frame = gtk4::CenterBox::new();
+            frame.set_center_widget(Some(&flow));
+            scroller.set_child(Some(&frame));
             buttons.borrow_mut().clear();
             chars.borrow_mut().clear();
             selected.set(0);
@@ -87,7 +99,8 @@ pub fn build(
                 SystemTime::now(),
             );
             let total = items.len();
-            items.truncate(MAX_GRID_RESULTS);
+            let visible = grid_result_limit(total, requested);
+            items.truncate(visible);
 
             for (index, emoji) in items.iter().enumerate() {
                 let button = gtk4::Button::with_label(&emoji.char);
@@ -105,6 +118,7 @@ pub fn build(
                 let cfg = cfg.clone();
                 let ch = emoji.char.clone();
                 let entry = entry.clone();
+                let inserting = inserting.clone();
                 button.connect_clicked(move |_| {
                     super::accept(
                         &app,
@@ -117,6 +131,7 @@ pub fn build(
                         &cfg,
                         &ch,
                         &entry,
+                        &inserting,
                     );
                 });
                 flow.insert(&button, -1);
@@ -124,8 +139,8 @@ pub fn build(
                 chars.borrow_mut().push(emoji.char.clone());
             }
 
-            let suffix = if total > MAX_GRID_RESULTS {
-                format!(" · showing {MAX_GRID_RESULTS} of {total}")
+            let suffix = if total > visible {
+                format!(" · showing {visible} of {total}")
             } else {
                 String::new()
             };
@@ -143,7 +158,7 @@ pub fn build(
         Rc::new(RefCell::new(Vec::new()));
     for (slug, label) in model::categories() {
         let image = gtk4::Image::from_icon_name(&model::icon_for(&slug));
-        image.set_pixel_size(18);
+        image.set_pixel_size(16);
         let button = gtk4::Button::new();
         button.set_child(Some(&image));
         button.add_css_class("category-button");
@@ -166,7 +181,7 @@ pub fn build(
                 }
             }
             entry.grab_focus();
-            rebuild();
+            rebuild(MAX_GRID_RESULTS);
         });
         category_bar.append(&button);
         category_buttons.borrow_mut().push((slug, button));
@@ -174,7 +189,7 @@ pub fn build(
 
     {
         let rebuild = rebuild.clone();
-        entry.connect_search_changed(move |_| rebuild());
+        entry.connect_search_changed(move |_| rebuild(MAX_GRID_RESULTS));
     }
 
     {
@@ -197,6 +212,7 @@ pub fn build(
         let selected = selected.clone();
         let chars = chars.clone();
         let entry_for_focus = entry.clone();
+        let inserting = inserting.clone();
         entry.connect_activate(move |_| {
             let index = selected.get();
             if let Some(ch) = chars.borrow().get(index).cloned() {
@@ -211,6 +227,7 @@ pub fn build(
                     &cfg,
                     &ch,
                     &entry_for_focus,
+                    &inserting,
                 );
             }
         });
@@ -281,7 +298,8 @@ pub fn build(
         });
     }
 
-    rebuild();
+    rebuild(INITIAL_GRID_RESULTS);
+    gtk4::glib::idle_add_local_once(move || rebuild(MAX_GRID_RESULTS));
     window
 }
 
@@ -290,9 +308,30 @@ fn new_flow() -> gtk4::FlowBox {
     flow.set_min_children_per_line(COLUMNS as u32);
     flow.set_max_children_per_line(COLUMNS as u32);
     flow.set_homogeneous(true);
-    flow.set_hexpand(true);
+    flow.set_hexpand(false);
+    flow.set_halign(gtk4::Align::Center);
     flow.set_valign(gtk4::Align::Start);
-    flow.set_row_spacing(2);
-    flow.set_column_spacing(2);
+    flow.set_row_spacing(0);
+    flow.set_column_spacing(0);
     flow
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{grid_result_limit, INITIAL_GRID_RESULTS};
+
+    #[test]
+    fn grid_result_limit_keeps_first_paint_to_32() {
+        assert_eq!(grid_result_limit(300, INITIAL_GRID_RESULTS), 32);
+    }
+
+    #[test]
+    fn grid_result_limit_keeps_small_categories_intact() {
+        assert_eq!(grid_result_limit(12, INITIAL_GRID_RESULTS), 12);
+    }
+
+    #[test]
+    fn grid_result_limit_caps_full_results_at_300() {
+        assert_eq!(grid_result_limit(1914, usize::MAX), 300);
+    }
 }

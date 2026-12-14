@@ -5,7 +5,7 @@ use crate::history::History;
 use crate::insert::{insert, RealSystem};
 use crate::paths;
 use gtk4::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
@@ -20,6 +20,21 @@ mod window;
 pub enum Mode {
     Quick,
     Grid,
+}
+
+#[derive(Default)]
+pub(crate) struct InsertionGate {
+    active: Cell<bool>,
+}
+
+impl InsertionGate {
+    fn try_begin(&self) -> bool {
+        !self.active.replace(true)
+    }
+
+    fn finish(&self) {
+        self.active.set(false);
+    }
 }
 
 pub fn run(mode: Mode) -> std::process::ExitCode {
@@ -102,10 +117,14 @@ pub(crate) fn accept(
     cfg: &Config,
     ch: &str,
     entry: &gtk4::SearchEntry,
+    inserting: &Rc<InsertionGate>,
 ) {
     let Some(target) = target.clone() else {
         return;
     };
+    if !inserting.try_begin() {
+        return;
+    }
 
     {
         let mut history = history.borrow_mut();
@@ -124,6 +143,7 @@ pub(crate) fn accept(
     let cfg = cfg.clone();
     let backend = backend.clone();
     let ch = ch.to_string();
+    let inserting = inserting.clone();
     gtk4::glib::timeout_add_local_once(Duration::from_millis(90), move || {
         let system = RealSystem {
             backend: backend.clone(),
@@ -144,6 +164,7 @@ pub(crate) fn accept(
         } else {
             app.quit();
         }
+        inserting.finish();
     });
 }
 
@@ -152,4 +173,24 @@ pub(crate) fn emoji_label(ch: &str) -> gtk4::Label {
     label.add_css_class("emoji-glyph");
     label.set_xalign(0.0);
     label
+}
+
+#[cfg(test)]
+mod tests {
+    use super::InsertionGate;
+
+    #[test]
+    fn insertion_gate_rejects_overlapping_insertions() {
+        let gate = InsertionGate::default();
+        assert!(gate.try_begin());
+        assert!(!gate.try_begin());
+    }
+
+    #[test]
+    fn insertion_gate_allows_sequential_insertions_after_finish() {
+        let gate = InsertionGate::default();
+        assert!(gate.try_begin());
+        gate.finish();
+        assert!(gate.try_begin());
+    }
 }
